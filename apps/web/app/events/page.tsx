@@ -465,9 +465,7 @@ export default function EventsPage() {
                       {[
                         { title: "AVANTRA Junior Champion", tag: "Grand Winner", icon: "👑", highlight: true },
                         { title: "Young Innovator", tag: "Award", icon: "💡" },
-                        { title: "Science Breakthrough", tag: "Award", icon: "🔬" },
                         { title: "Emerging Inventor", tag: "Award", icon: "⚙️" },
-                        { title: "Impact & Sustainability", tag: "Award", icon: "🌍" },
                       ].map((award) => (
                         <li key={award.title} className={`${styles.awardItem} ${award.highlight ? styles.awardItemHighlight : ""}`}>
                           <div className={styles.awardLeft}>
@@ -495,9 +493,7 @@ export default function EventsPage() {
                       {[
                         { title: "AVANTRA Senior Champion", tag: "Grand Winner", icon: "👑", highlight: true },
                         { title: "Future Innovator", tag: "Award", icon: "🚀" },
-                        { title: "Scientific Breakthrough", tag: "Award", icon: "⚛️" },
                         { title: "Next-Gen Inventor", tag: "Award", icon: "🦾" },
-                        { title: "Real-World Impact", tag: "Award", icon: "🎯" },
                       ].map((award) => (
                         <li key={award.title} className={`${styles.awardItem} ${award.highlight ? styles.awardItemHighlight : ""}`}>
                           <div className={styles.awardLeft}>
