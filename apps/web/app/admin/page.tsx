@@ -17,11 +17,12 @@ import { UpiPayments, base64 } from "./payments";
 import { Wall } from "./wall";
 import { Messages } from "./messages";
 import { Teams } from "./teams";
+import { Exhibition } from "./exhibition";
 import { MerchAdmin } from "./merch";
 import { Avatar, Profile, Students, toneOf } from "./people";
 import px from "./people.module.css";
 
-const TABS = { overview: "Overview", students: "Students", teams: "Teams", payments: "UPI payments", merch: "Merch", messages: "Messages", referrals: "Referral codes", desk: "Desk", wall: "Wall", staff: "Staff", admins: "Admins" } as const;
+const TABS = { overview: "Overview", students: "Students", teams: "Teams", payments: "UPI payments", merch: "Merch", messages: "Messages", referrals: "Referral codes", exhibition: "Exhibition results", desk: "Desk", wall: "Wall", staff: "Staff", admins: "Admins" } as const;
 type Tab = keyof typeof TABS;
 
 // One line under each tab's title.
@@ -33,6 +34,7 @@ const INTRO: Record<Tab, string> = {
   messages: "What visitors sent from the Contact page. Sort them into categories and mark them resolved once answered.",
   payments: "UPI payments for the school to check, and their answers coming back.",
   merch: "Merchandise orders, payment verification, and UPI QR code management.",
+  exhibition: "Judges' scores for the Science Exhibition. Set 1st, 2nd and 3rd, then issue certificates.",
   desk: "Offline-form and walk-in registrations (one at a time or from Excel), and cash fees for online sign-ups.",
   staff: "Volunteer and judge accounts, and which event each judge scores. Open one to see their whole account.",
   wall: "The Engagement Wall: switch it on for event day, add and print challenges.",
@@ -78,6 +80,7 @@ export default function AdminPage() {
               {tab === "messages" && <Messages />}
               {tab === "payments" && <UpiPayments />}
               {tab === "merch" && <MerchAdmin canEdit={!!me.superAdmin} />}
+              {tab === "exhibition" && <Exhibition />}
               {tab === "desk" && <Desk />}
               {tab === "staff" && <Staff canEdit={!!me.superAdmin} />}
               {tab === "wall" && <Wall />}
@@ -558,7 +561,8 @@ type StaffRow = {
 function Staff({ canEdit }: { canEdit: boolean }) {
   const list = useLoad<StaffRow[]>("/admin/staff");
   const [open, setOpen] = useState<string | null>(null);
-  const events = useLoad<{ id: string; name: string }[]>("/events");
+  const all = useLoad<{ id: string; name: string; category: string }[]>("/events");
+  const events = { data: all.data?.filter((e) => e.category === "EXHIBITION") }; // only the exhibition is judged
   const act = useAction();
   const [form, setForm] = useState({ role: "VOLUNTEER", name: "", email: "", password: "", eventId: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -665,7 +669,7 @@ function Staff({ canEdit }: { canEdit: boolean }) {
                       </span>
                       {s.role === "JUDGE" ? (
                         <select className={t.select} value={s.assignedEvent?.id ?? ""} disabled={act.busy} onChange={(e) => assign(s, e.target.value)} aria-label={`Event for ${s.name}`}>
-                          {!s.assignedEvent && <option value="">Not assigned</option>}
+                          {!events.data?.some((e) => e.id === s.assignedEvent?.id) && <option value="">Not assigned</option>}
                           {events.data?.map((e) => (
                             <option key={e.id} value={e.id}>{e.name}</option>
                           ))}
