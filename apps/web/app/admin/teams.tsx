@@ -1,7 +1,6 @@
 "use client";
 
-// Teams tab: every team in every event, with each member's class, school and fee status. Read-only;
-// places are set in Events.
+// Teams tab: every team in every event, with each member's class, school and fee status. Read-only.
 import React, { useState } from "react";
 import { Field, FormError } from "@/components/account/Account";
 import t from "../staff/tools.module.css";
