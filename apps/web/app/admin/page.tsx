@@ -14,7 +14,7 @@ import { fileUrl, rupees, useAction, useHashTab, useLoad } from "./ui";
 import o from "./overview.module.css";
 import { siteConfig } from "@/content/site";
 import { Events } from "./events";
-import { UpiPayments } from "./payments";
+import { UpiPayments, base64 } from "./payments";
 import { Wall } from "./wall";
 import { Messages } from "./messages";
 import { Teams } from "./teams";
@@ -34,7 +34,7 @@ const INTRO: Record<Tab, string> = {
   messages: "What visitors sent from the Contact page. Sort them into categories and mark them resolved once answered.",
   payments: "UPI payments for the school to check, and their answers coming back.",
   merch: "Merchandise orders, payment verification, and UPI QR code management.",
-  desk: "Cash fees and walk-in registrations at the registration desk.",
+  desk: "Offline-form and walk-in registrations (one at a time or from Excel), and cash fees for online sign-ups.",
   staff: "Volunteer and judge accounts, and which event each judge scores. Open one to see their whole account.",
   events: "Open or close events and see the judges' results.",
   wall: "The Engagement Wall: switch it on for event day, add and print challenges.",
@@ -334,7 +334,10 @@ function Desk() {
   return (
     <div className={t.dashGrid}>
       <WalkIn />
-      <MarkPaid />
+      <div>
+        <BulkWalkIn />
+        <MarkPaid />
+      </div>
     </div>
   );
 }
@@ -372,14 +375,17 @@ function MarkPaid() {
   );
 }
 
-const emptyWalkIn = { name: "", email: "", phone: "", grade: "", section: "", schoolName: "", guardianEmail: "", guardianPhone: "", note: "" };
+const emptyWalkIn = { name: "", email: "", phone: "", grade: "", schoolName: "", guardianEmail: "", guardianPhone: "", topic: "", utr: "", referralCode: "", note: "" };
 
 function WalkIn() {
   const [form, setForm] = useState(emptyWalkIn);
   const [consent, setConsent] = useState(false);
+  const [stay, setStay] = useState(false);
+  const [paidBy, setPaidBy] = useState<"upi" | "cash">("upi");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [badge, setBadge] = useState<{ avantraId: string; name: string; qr: string } | null>(null);
   const act = useAction();
+  const senior = Number(form.grade) >= 6;
 
   const set = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
@@ -394,11 +400,14 @@ function WalkIn() {
       email: form.email,
       phone: form.phone,
       grade: form.grade ? Number(form.grade) : undefined,
-      section: blank(form.section),
       schoolName: form.schoolName,
       guardianEmail: blank(form.guardianEmail),
       guardianPhone: blank(form.guardianPhone),
       guardianConsent: consent || undefined,
+      topic: senior ? blank(form.topic) : undefined,
+      stay: senior && stay,
+      utr: paidBy === "upi" ? form.utr.replace(/\s/g, "") : undefined,
+      referralCode: blank(form.referralCode),
       note: blank(form.note),
     });
     if (!parsed.success) {
@@ -412,13 +421,14 @@ function WalkIn() {
       setBadge({ avantraId: r.avantraId, name: r.name, qr: await QRCode.toDataURL(r.qrToken, { width: 320, margin: 2 }) });
       setForm(emptyWalkIn);
       setConsent(false);
+      setStay(false);
     }
   }
 
   return (
     <section className={t.panel} aria-labelledby="walkin">
-      <h2 id="walkin">Walk-in (new student, pays cash)</h2>
-      <p className={t.mute}>Creates the account, profile and ₹299 payment in one go. They set a password later with &ldquo;Forgot password&rdquo;.</p>
+      <h2 id="walkin">Offline / walk-in registration</h2>
+      <p className={t.mute}>Copy the details from their form. Creates the account, profile, exhibition entry (classes 6–12) and paid fee in one go, and emails them their AVANTRA ID and a password.</p>
       {badge && (
         <div className={`${t.result} ${t.ok}`} role="status" style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center", marginBottom: 18 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -426,7 +436,7 @@ function WalkIn() {
           <div>
             <strong>{badge.name}</strong>
             <span className={t.mono} style={{ fontSize: "1.3rem" }}>{badge.avantraId}</span>
-            <p style={{ margin: "6px 0 0" }}>Registered and paid. Write the ID on their badge or print this screen.</p>
+            <p style={{ margin: "6px 0 0" }}>Registered and paid. Login details are on their way by email.</p>
           </div>
         </div>
       )}
@@ -441,12 +451,31 @@ function WalkIn() {
               <option key={g} value={g}>{g}</option>
             ))}
           </SelectField>
-          <Field name="section" label="Section (optional)" value={form.section} onChange={set} error={errors.section} />
           <Field name="schoolName" label="School name" value={form.schoolName} onChange={set} error={errors.schoolName} />
           <Field name="guardianEmail" label="Parent's email (optional)" type="email" value={form.guardianEmail} onChange={set} error={errors.guardianEmail} />
           <Field name="guardianPhone" label="Parent's phone (optional)" type="tel" value={form.guardianPhone} onChange={set} error={errors.guardianPhone} />
-          <Field name="note" label="Receipt no. (optional)" value={form.note} onChange={set} error={errors.note} />
+          {senior && (
+            <SelectField name="topic" label="Exhibition theme" value={form.topic} onChange={set} error={errors.topic}>
+              <option value="">Pick…</option>
+              {EXHIBITION_TOPICS.map((x) => (
+                <option key={x} value={x}>{x}</option>
+              ))}
+            </SelectField>
+          )}
+          <SelectField name="paidBy" label="Paid by" value={paidBy} onChange={(e) => setPaidBy(e.target.value as "upi" | "cash")}>
+            <option value="upi">UPI (on the form)</option>
+            <option value="cash">Cash at the desk</option>
+          </SelectField>
+          {paidBy === "upi" && <Field name="utr" label="UTR (12 digits)" inputMode="numeric" value={form.utr} onChange={set} error={errors.utr} />}
+          <Field name="referralCode" label="Ambassador code (optional)" value={form.referralCode} onChange={set} error={errors.referralCode} />
+          <Field name="note" label="Receipt no. / note (optional)" value={form.note} onChange={set} error={errors.note} />
         </div>
+        {senior && (
+          <label style={{ display: "flex", gap: 10, alignItems: "flex-start", margin: "16px 0 4px" }}>
+            <input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} style={{ marginTop: 5 }} />
+            <span>Dormitory stay (fee becomes ₹{siteConfig.fee.exhibition + siteConfig.fee.stay})</span>
+          </label>
+        )}
         <label style={{ display: "flex", gap: 10, alignItems: "flex-start", margin: "16px 0 4px" }}>
           <input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); setErrors((x) => ({ ...x, guardianConsent: "" })); }} style={{ marginTop: 5 }} />
           <span>A parent or guardian agreed to the student taking part and to AVANTRA keeping these details.</span>
@@ -454,9 +483,63 @@ function WalkIn() {
         {errors.guardianConsent && <span className={account.errorText}>Needed before registering.</span>}
         <FormError message={act.error} />
         <button type="submit" className={t.btn} disabled={act.busy} style={{ marginTop: 12 }}>
-          {act.busy ? "Registering…" : "Register and record ₹299 cash"}
+          {act.busy ? "Registering…" : "Register (fee paid)"}
         </button>
       </form>
+    </section>
+  );
+}
+
+type BulkResult = { done: { row: number; name: string; avantraId: string }[]; problems: string[] };
+
+function BulkWalkIn() {
+  const act = useAction();
+  const [result, setResult] = useState<BulkResult | null>(null);
+
+  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setResult(null);
+    const r = await act.run(async () => api<BulkResult>("/admin/walk-in", { file: await base64(file) }));
+    if (r) setResult(r);
+  }
+
+  return (
+    <section className={t.panel} aria-labelledby="bulk">
+      <h2 id="bulk">Many offline forms at once (Excel)</h2>
+      <p className={t.mute}>Download the template, type one row per form, upload it. Rows that fail are listed; fix only those rows and upload them again (already-registered emails are refused, so nobody is made twice).</p>
+      <div className={t.inline}>
+        <a className={t.ghost} href={fileUrl("/admin/walk-in/template.xlsx")}>Download template</a>
+        <label className={t.btn}>
+          {act.busy ? "Registering… (keep this tab open)" : "Upload filled file"}
+          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={upload} disabled={act.busy} hidden />
+        </label>
+      </div>
+      <FormError message={act.error} />
+      {result && (
+        <div className={`${t.result} ${result.problems.length ? t.warn : t.ok}`} role="status">
+          {result.done.length} registered and emailed.
+          {result.done.length > 0 && (
+            <ul style={{ margin: "6px 0 0" }}>
+              {result.done.map((d) => (
+                <li key={d.row}>Row {d.row}: {d.name} — <span className={t.mono}>{d.avantraId}</span></li>
+              ))}
+            </ul>
+          )}
+          {result.problems.length > 0 && (
+            <>
+              <br />
+              Not registered:
+              <ul style={{ margin: "6px 0 0" }}>
+                {result.problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -120,6 +120,18 @@ export const EXHIBITION_TOPICS = [
 ] as const;
 export const ExhibitionTopic = z.enum(EXHIBITION_TOPICS);
 
+// Desk / offline-form registration: admin enters the form, the fee is already paid (UPI with UTR, or cash).
+// A password is generated and emailed. Classes 6-12 are entered in the exhibition with a theme.
+export const WalkInRequest = StudentProfile.extend({
+  name,
+  email,
+  topic: ExhibitionTopic.optional(),
+  stay: z.boolean().optional(),
+  utr: z.string().trim().regex(/^\d{12}$/, 'UTR is 12 digits').optional(), // blank = cash
+  note: z.string().trim().max(200).optional(),
+}).refine((v) => v.grade < 6 || !!v.topic, { message: 'Pick a theme', path: ['topic'] });
+export type WalkInRequest = z.infer<typeof WalkInRequest>;
+
 const eventFields = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,50}$/, 'lowercase letters, digits and dashes'),
   name,
@@ -227,10 +239,6 @@ export type AssignJudgeRequest = z.infer<typeof AssignJudgeRequest>;
 
 // ---- admin desk ----
 
-// Walk-in at the registration desk: admin creates the account and takes the fee in cash.
-// Email can be the parent's; the student sets a password later with "Forgot password".
-export const WalkInRequest = studentProfileFields.extend({ name, email, note: z.string().trim().max(200).optional() });
-export type WalkInRequest = z.infer<typeof WalkInRequest>;
 
 // Public "Write to the team" form. `website` is a hidden trap field: people leave it empty, bots fill it in.
 export const ContactRequest = z.object({

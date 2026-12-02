@@ -12,7 +12,7 @@ import { fileUrl, useAction, useLoad } from "./ui";
 type Waiting = { id: string; avantraId: string; name: string; utr: string; createdAt: string };
 type ImportResult = { paid: number; failed: number; already: number; unchecked: number; problems: string[] };
 
-const base64 = (file: File) =>
+export const base64 = (file: File) =>
   new Promise<string>((ok, fail) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result).split(",")[1] ?? "");
