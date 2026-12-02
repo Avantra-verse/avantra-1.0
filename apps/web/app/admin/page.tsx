@@ -398,11 +398,11 @@ function WalkIn() {
     const parsed = WalkInRequest.safeParse({
       name: form.name,
       email: form.email,
-      phone: form.phone,
+      phone: form.phone.replace(/\D/g, "").slice(-10), // "+91 98765-43210" -> 9876543210
       grade: form.grade ? Number(form.grade) : undefined,
       schoolName: form.schoolName,
       guardianEmail: blank(form.guardianEmail),
-      guardianPhone: blank(form.guardianPhone),
+      guardianPhone: blank(form.guardianPhone.replace(/\D/g, "").slice(-10)),
       guardianConsent: consent || undefined,
       topic: senior ? blank(form.topic) : undefined,
       stay: senior && stay,
@@ -444,7 +444,7 @@ function WalkIn() {
         <div className={t.formGrid}>
           <Field name="name" label="Student's name" value={form.name} onChange={set} error={errors.name} />
           <Field name="email" label="Email (theirs or a parent's)" type="email" value={form.email} onChange={set} error={errors.email} />
-          <Field name="phone" label="Phone" type="tel" inputMode="tel" value={form.phone} onChange={set} error={errors.phone} />
+          <Field name="phone" label="Phone" type="tel" inputMode="numeric" placeholder="10-digit mobile" value={form.phone} onChange={set} error={errors.phone} />
           <SelectField name="grade" label="Class" value={form.grade} onChange={set} error={errors.grade}>
             <option value="">Pick…</option>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((g) => (
@@ -453,7 +453,7 @@ function WalkIn() {
           </SelectField>
           <Field name="schoolName" label="School name" value={form.schoolName} onChange={set} error={errors.schoolName} />
           <Field name="guardianEmail" label="Parent's email (optional)" type="email" value={form.guardianEmail} onChange={set} error={errors.guardianEmail} />
-          <Field name="guardianPhone" label="Parent's phone (optional)" type="tel" value={form.guardianPhone} onChange={set} error={errors.guardianPhone} />
+          <Field name="guardianPhone" label="Parent's phone (optional)" type="tel" inputMode="numeric" placeholder="10-digit mobile" value={form.guardianPhone} onChange={set} error={errors.guardianPhone} />
           {senior && (
             <SelectField name="topic" label="Exhibition theme" value={form.topic} onChange={set} error={errors.topic}>
               <option value="">Pick…</option>
