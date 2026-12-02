@@ -32,10 +32,7 @@
   font-size: clamp(2.4rem, 7vw, 3.6rem);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  background: linear-gradient(90deg, #ff5560, #ffb4a8 45%, #9fd4ff);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #ff5560;
 }
 
 .heroSub {
