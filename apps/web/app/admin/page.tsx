@@ -10,7 +10,7 @@ import { CreateAdminRequest, CreateStaffRequest, WalkInRequest, EXHIBITION_TOPIC
 import { api, ApiError, apiReady, getMe, type Me } from "@/lib/api";
 import { Field, FormError, OpensSoon, SelectField, styles as account } from "@/components/account/Account";
 import t from "../staff/tools.module.css";
-import { fileUrl, rupees, useAction, useHashTab, useLoad } from "./ui";
+import { Bar, fileUrl, rupees, Stat, useAction, useHashTab, useLoad } from "./ui";
 import o from "./overview.module.css";
 import { siteConfig } from "@/content/site";
 import { UpiPayments, base64 } from "./payments";
@@ -109,24 +109,6 @@ type Stats = {
 };
 
 // Coloured tile for the overview.
-function Stat({ value, label, tone }: { value: React.ReactNode; label: string; tone?: "red" | "green" | "gold" | "pink" }) {
-  return (
-    <div className={o.stat} data-tone={tone}>
-      <span className={o.statValue}>{value}</span>
-      <span className={o.statLabel}>{label}</span>
-    </div>
-  );
-}
-
-// A bar out of `max`; 0 when there is nothing to compare against.
-function Bar({ value, max }: { value: number; max: number }) {
-  return (
-    <div className={o.bar} aria-hidden="true">
-      <div className={o.barFill} style={{ width: `${max ? Math.round((value / max) * 100) : 0}%` }} />
-    </div>
-  );
-}
-
 function Overview({ name }: { name: string }) {
   const { data: s, error, reload } = useLoad<Stats>("/admin/stats");
   if (!s) return error ? <FormError message={error} /> : <p className={t.mute}>Loading…</p>;

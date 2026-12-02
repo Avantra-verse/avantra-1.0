@@ -4,6 +4,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import t from "../staff/tools.module.css";
+import o from "./overview.module.css";
 
 // GET a path, with a reload after changes.
 export function useLoad<T>(path: string | null) {
@@ -103,4 +104,23 @@ export function useHashTab<K extends string>(tabs: Record<K, string>, first: NoI
     return () => removeEventListener("hashchange", on);
   }, [tabs, first]);
   return tab;
+}
+
+// Overview-style number tile.
+export function Stat({ value, label, tone }: { value: ReactNode; label: string; tone?: "red" | "green" | "gold" | "pink" }) {
+  return (
+    <div className={o.stat} data-tone={tone}>
+      <span className={o.statValue}>{value}</span>
+      <span className={o.statLabel}>{label}</span>
+    </div>
+  );
+}
+
+// A bar out of `max`; 0 when there is nothing to compare against.
+export function Bar({ value, max }: { value: number; max: number }) {
+  return (
+    <div className={o.bar} aria-hidden="true">
+      <div className={o.barFill} style={{ width: `${max ? Math.round((value / max) * 100) : 0}%` }} />
+    </div>
+  );
 }
