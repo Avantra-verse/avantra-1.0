@@ -623,42 +623,6 @@ export default function EventsPage() {
                   </svg>
                 ),
               },
-              {
-                num: "04",
-                name: "Robotics Events",
-                badge: "Automation",
-                isLive: true,
-                image: "/events/robotics.jpeg",
-                desc: "Step into the world of intelligent machines! Explore robots, autonomous navigation, and innovative mechanical builds through interactive demonstrations and live obstacle activities.",
-                tags: ["Intelligent Bots", "Embedded Systems", "Sensors"],
-                tagHl: "Interactive",
-                icon: (
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="11" width="18" height="10" rx="2" />
-                    <circle cx="12" cy="5" r="2" />
-                    <path d="M12 7v4" />
-                    <line x1="8" y1="16" x2="8" y2="16" />
-                    <line x1="16" y1="16" x2="16" y2="16" />
-                  </svg>
-                ),
-              },
-              {
-                num: "05",
-                name: "BMR (Black Mamba Racing)",
-                badge: "Go-Kart Racing",
-                isLive: true,
-                image: "/events/bmr.jpeg",
-                desc: "Feel the rush of high-octane track engineering! Witness high-speed go-kart racing demonstrations, precision cornering, aerodynamic chassis design, and live motorsport mechanics in action.",
-                tags: ["Go-Kart Racing", "Chassis Engineering", "Track Telemetry"],
-                tagHl: "Live Track",
-                icon: (
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" />
-                    <circle cx="12" cy="12" r="3" />
-                    <path d="M12 3v6M12 15v6M3 12h6M15 12h6" />
-                  </svg>
-                ),
-              },
             ].map((ev, i) => (
               <Reveal key={ev.num} delay={i * 0.08}>
                 <div className={`${styles.cardBase} ${styles.showcaseCard}`}>
