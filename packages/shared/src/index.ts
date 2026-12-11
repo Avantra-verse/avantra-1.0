@@ -132,6 +132,19 @@ export const WalkInRequest = StudentProfile.extend({
 }).refine((v) => v.grade < 6 || !!v.topic, { message: 'Pick a theme', path: ['topic'] });
 export type WalkInRequest = z.infer<typeof WalkInRequest>;
 
+// One offline paper form = one exhibition team: only names are known; the school's contact person stands in for contact details.
+export const OfflineTeamRequest = z.object({
+  schoolName,
+  category: z.enum(['JUNIOR', 'SENIOR'], 'Pick Junior or Senior'),
+  topic: ExhibitionTopic,
+  members: z.array(name).min(1, 'Type the leader’s name').max(3, 'At most 3 students'),
+  contactName: name,
+  contactPhone: phone,
+  utr: z.string().trim().regex(/^\d{12}$/, 'UTR is 12 digits').optional(), // blank = cash
+  note: z.string().trim().max(200).optional(),
+});
+export type OfflineTeamRequest = z.infer<typeof OfflineTeamRequest>;
+
 const eventFields = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,50}$/, 'lowercase letters, digits and dashes'),
   name,

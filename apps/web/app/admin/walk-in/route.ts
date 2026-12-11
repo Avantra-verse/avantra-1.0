@@ -1,9 +1,8 @@
 // Desk / offline-form registration: account + profile + exhibition entry + fee already paid, in one step.
-// Body is one student, or { file } (base64 .xlsx from the template) for many. Each gets a generated password by email.
+// Body is one student; they get a generated password by email. Paper team forms: ../offline-team.
 import { randomInt } from "node:crypto";
 import { WalkInRequest } from "@avantra/shared";
 import { adminRpc, AdminError, answer, newAccount, requireAdmin } from "@/lib/server/admin";
-import { readWalkInSheet } from "@/lib/server/walk-in-sheet";
 
 type Made = { avantraId: string; qrToken: string; name: string };
 
@@ -27,23 +26,8 @@ export function POST(req: Request) {
   return answer(async () => {
     await requireAdmin();
     const body = await req.json().catch(() => null);
-    if (typeof body?.file !== "string") {
-      const parsed = WalkInRequest.safeParse(body);
-      if (!parsed.success) throw new AdminError(400, parsed.error.issues[0].message);
-      return Response.json(await register(parsed.data));
-    }
-    if (!body.file || body.file.length > 14_000_000) throw new AdminError(400, "Upload the .xlsx file (at most 10 MB).");
-    const { rows, problems } = await readWalkInSheet(Buffer.from(body.file, "base64"));
-    const done: { row: number; name: string; avantraId: string }[] = [];
-    // One by one: each row is its own account; a bad row doesn't stop the rest.
-    for (const { row, data } of rows) {
-      try {
-        const r = await register(data);
-        done.push({ row, name: r.name, avantraId: r.avantraId });
-      } catch (e) {
-        problems.push(`Row ${row} (${data.email}): ${e instanceof AdminError ? e.message : "failed, try again"}`);
-      }
-    }
-    return Response.json({ done, problems });
+    const parsed = WalkInRequest.safeParse(body);
+    if (!parsed.success) throw new AdminError(400, parsed.error.issues[0].message);
+    return Response.json(await register(parsed.data));
   });
 }

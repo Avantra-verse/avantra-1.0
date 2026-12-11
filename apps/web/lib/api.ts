@@ -222,6 +222,7 @@ const routes: Record<string, (body: Body) => Promise<unknown>> = {
     return data;
   },
   "POST /admin/walk-in": (b) => post("/admin/walk-in", b),
+  "POST /admin/offline-team": (b) => post("/admin/offline-team", b),
 
   // "Write to the team": queued as an email to the team, reply-to the sender. A filled `website` trap field = a bot: pretend it worked.
   "POST /contact": async ({ name, school, email, message, website }) => {

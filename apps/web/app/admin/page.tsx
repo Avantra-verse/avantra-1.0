@@ -6,7 +6,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppNav, ADMIN_LINKS } from "@/components/Nav";
 import QRCode from "qrcode";
-import { CreateAdminRequest, CreateStaffRequest, WalkInRequest, EXHIBITION_TOPICS } from "@avantra/shared";
+import { CreateAdminRequest, CreateStaffRequest, OfflineTeamRequest, WalkInRequest, EXHIBITION_TOPICS } from "@avantra/shared";
 import { api, ApiError, apiReady, getMe, type Me } from "@/lib/api";
 import { Field, FormError, OpensSoon, SelectField, styles as account } from "@/components/account/Account";
 import t from "../staff/tools.module.css";
@@ -35,7 +35,7 @@ const INTRO: Record<Tab, string> = {
   payments: "UPI payments for the school to check, and their answers coming back.",
   merch: "Merchandise orders, payment verification, and UPI QR code management.",
   exhibition: "Judges' scores for the Science Exhibition. Set 1st, 2nd and 3rd, then issue certificates.",
-  desk: "Offline-form and walk-in registrations (one at a time or from Excel), and cash fees for online sign-ups.",
+  desk: "Offline team forms (one at a time or from Excel), walk-in registrations, and cash fees for online sign-ups.",
   staff: "Volunteer and judge accounts, and which event each judge scores. Open one to see their whole account.",
   wall: "The Engagement Wall: switch it on for event day, add and print challenges.",
   admins: "Add admins, switch them off or remove them. Only the super admin sees this.",
@@ -315,7 +315,10 @@ function Referrals() {
 function Desk() {
   return (
     <div className={t.dashGrid}>
-      <WalkIn />
+      <div>
+        <OfflineTeam />
+        <WalkIn />
+      </div>
       <div>
         <BulkWalkIn />
         <MarkPaid />
@@ -353,6 +356,96 @@ function MarkPaid() {
       </form>
       <FormError message={act.error} />
       {act.note && <p role="status">{act.note}</p>}
+    </section>
+  );
+}
+
+const emptyTeam = { schoolName: "", category: "", topic: "", leader: "", member2: "", member3: "", contactName: "", contactPhone: "", utr: "", note: "" };
+type TeamMade = { team: string; members: { name: string; avantraId: string }[] };
+
+function OfflineTeam() {
+  const [form, setForm] = useState(emptyTeam);
+  const [paidBy, setPaidBy] = useState<"upi" | "cash">("upi");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [made, setMade] = useState<TeamMade | null>(null);
+  const act = useAction();
+
+  const set = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+    setErrors((x) => ({ ...x, [e.target.name]: "", members: "" }));
+  };
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const blank = (v: string) => v.trim() || undefined;
+    const parsed = OfflineTeamRequest.safeParse({
+      schoolName: form.schoolName,
+      category: blank(form.category),
+      topic: blank(form.topic),
+      members: [form.leader, form.member2, form.member3].map((v) => v.trim()).filter(Boolean),
+      contactName: form.contactName,
+      contactPhone: form.contactPhone.replace(/\D/g, "").slice(-10),
+      utr: paidBy === "upi" ? form.utr.replace(/\s/g, "") : undefined,
+      note: blank(form.note),
+    });
+    if (!parsed.success) {
+      const found: Record<string, string> = {};
+      for (const i of parsed.error.issues) found[String(i.path[0])] ??= i.message;
+      if (!form.leader.trim()) found.leader = found.members ?? "Type the leader’s name";
+      return setErrors(found);
+    }
+    const r = await act.run(() => api<TeamMade>("/admin/offline-team", parsed.data));
+    if (r) {
+      setMade(r);
+      setForm(emptyTeam);
+    }
+  }
+
+  return (
+    <section className={t.panel} aria-labelledby="offteam">
+      <h2 id="offteam">Offline team form</h2>
+      <p className={t.mute}>One paper form = one Science Exhibition team of 1 to 3. Makes each student, the team with its theme, and marks everyone paid (₹{siteConfig.fee.exhibition} each). No emails: write the AVANTRA IDs on the form.</p>
+      {made && (
+        <div className={`${t.result} ${t.ok}`} role="status" style={{ marginBottom: 18 }}>
+          <strong>{made.team}</strong>: registered and paid.
+          <ul style={{ margin: "6px 0 0" }}>
+            {made.members.map((m) => (
+              <li key={m.avantraId}>{m.name} — <span className={t.mono}>{m.avantraId}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <form onSubmit={submit} noValidate>
+        <div className={t.formGrid}>
+          <Field name="schoolName" label="School name" value={form.schoolName} onChange={set} error={errors.schoolName} />
+          <SelectField name="category" label="Category" value={form.category} onChange={set} error={errors.category}>
+            <option value="">Pick…</option>
+            <option value="JUNIOR">Junior (classes 6–8)</option>
+            <option value="SENIOR">Senior (classes 9–12)</option>
+          </SelectField>
+          <SelectField name="topic" label="Exhibition theme" value={form.topic} onChange={set} error={errors.topic}>
+            <option value="">Pick…</option>
+            {EXHIBITION_TOPICS.map((x) => (
+              <option key={x} value={x}>{x}</option>
+            ))}
+          </SelectField>
+          <Field name="leader" label="Leader's name" value={form.leader} onChange={set} error={errors.leader} />
+          <Field name="member2" label="Member 2 (optional)" value={form.member2} onChange={set} />
+          <Field name="member3" label="Member 3 (optional)" value={form.member3} onChange={set} />
+          <Field name="contactName" label="School contact's name" value={form.contactName} onChange={set} error={errors.contactName} />
+          <Field name="contactPhone" label="School contact's phone" type="tel" inputMode="numeric" placeholder="10-digit mobile" value={form.contactPhone} onChange={set} error={errors.contactPhone} />
+          <SelectField name="teamPaidBy" label="Paid by" value={paidBy} onChange={(e) => setPaidBy(e.target.value as "upi" | "cash")}>
+            <option value="upi">UPI (on the form)</option>
+            <option value="cash">Cash</option>
+          </SelectField>
+          {paidBy === "upi" && <Field name="utr" label="UTR (12 digits)" inputMode="numeric" value={form.utr} onChange={set} error={errors.utr} />}
+          <Field name="note" label="Receipt no. / note (optional)" value={form.note} onChange={set} error={errors.note} />
+        </div>
+        <FormError message={act.error} />
+        <button type="submit" className={t.btn} disabled={act.busy} style={{ marginTop: 12 }}>
+          {act.busy ? "Registering…" : "Register team (fee paid)"}
+        </button>
+      </form>
     </section>
   );
 }
@@ -409,7 +502,7 @@ function WalkIn() {
 
   return (
     <section className={t.panel} aria-labelledby="walkin">
-      <h2 id="walkin">Offline / walk-in registration</h2>
+      <h2 id="walkin">Walk-in registration (one student with an email)</h2>
       <p className={t.mute}>Copy the details from their form. Creates the account, profile, exhibition entry (classes 6–12) and paid fee in one go, and emails them their AVANTRA ID and a password.</p>
       {badge && (
         <div className={`${t.result} ${t.ok}`} role="status" style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center", marginBottom: 18 }}>
@@ -472,7 +565,7 @@ function WalkIn() {
   );
 }
 
-type BulkResult = { done: { row: number; name: string; avantraId: string }[]; problems: string[] };
+type BulkResult = { done: ({ row: number } & TeamMade)[]; problems: string[] };
 
 function BulkWalkIn() {
   const act = useAction();
@@ -483,14 +576,14 @@ function BulkWalkIn() {
     e.target.value = "";
     if (!file) return;
     setResult(null);
-    const r = await act.run(async () => api<BulkResult>("/admin/walk-in", { file: await base64(file) }));
+    const r = await act.run(async () => api<BulkResult>("/admin/offline-team", { file: await base64(file) }));
     if (r) setResult(r);
   }
 
   return (
     <section className={t.panel} aria-labelledby="bulk">
-      <h2 id="bulk">Many offline forms at once (Excel)</h2>
-      <p className={t.mute}>Download the template, type one row per form, upload it. Rows that fail are listed; fix only those rows and upload them again (already-registered emails are refused, so nobody is made twice).</p>
+      <h2 id="bulk">Many offline team forms at once (Excel)</h2>
+      <p className={t.mute}>Download the template, type one row per paper form (one team), upload it. Rows that fail are listed: fix only those rows and upload them again. Never upload a row that already went through, or that team is made twice.</p>
       <div className={t.inline}>
         <a className={t.ghost} href={fileUrl("/admin/walk-in/template.xlsx")}>Download template</a>
         <label className={t.btn}>
@@ -501,11 +594,11 @@ function BulkWalkIn() {
       <FormError message={act.error} />
       {result && (
         <div className={`${t.result} ${result.problems.length ? t.warn : t.ok}`} role="status">
-          {result.done.length} registered and emailed.
+          {result.done.length} teams registered and paid.
           {result.done.length > 0 && (
             <ul style={{ margin: "6px 0 0" }}>
               {result.done.map((d) => (
-                <li key={d.row}>Row {d.row}: {d.name} — <span className={t.mono}>{d.avantraId}</span></li>
+                <li key={d.row}>Row {d.row}: {d.team} — {d.members.map((m, i) => <span key={m.avantraId}>{i ? ", " : ""}{m.name} <span className={t.mono}>{m.avantraId}</span></span>)}</li>
               ))}
             </ul>
           )}
