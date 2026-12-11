@@ -26,7 +26,7 @@ export type MyReg = {
   id: string;
   topic: string | null;
   event: { slug: string; name: string; teamMin: number; teamMax: number };
-  teamMember: { isLeader: boolean; team: { id: string; name: string; members: unknown[] } } | null;
+  teamMember: { isLeader: boolean; team: { id: string; name: string; members: { registration: { student: { feePaid?: boolean } } }[] } } | null;
 };
 // UTR sent, the school hasn't decided yet: every page shows "under review" instead of asking to pay again.
 export const feeReviewing = (s: Student | null) => !s?.feePaidAt && s?.payments[0]?.method === "UPI" && s.payments[0].status === "CREATED";

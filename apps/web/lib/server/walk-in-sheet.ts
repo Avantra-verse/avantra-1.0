@@ -6,6 +6,8 @@ const COLUMNS = [
   { header: "School", key: "schoolName", width: 30 },
   { header: "Category", key: "category", width: 12 },
   { header: "Theme", key: "topic", width: 36 },
+  { header: "Team size", key: "teamSize", width: 10 },
+  { header: "Needs electricity", key: "needsPower", width: 16 },
   { header: "Leader name", key: "leader", width: 24 },
   { header: "Member 2 name", key: "member2", width: 24 },
   { header: "Member 3 name", key: "member3", width: 24 },
@@ -21,7 +23,7 @@ export async function offlineTemplate(): Promise<Buffer> {
   ws.columns = COLUMNS.map((c) => ({ ...c }));
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: "frozen", ySplit: 1 }];
-  ws.addRow({ schoolName: "SSRVM IEMS", category: "Junior", topic: EXHIBITION_TOPICS[1], leader: "Example Leader (delete this row)", member2: "Example Member", contactName: "Mrs Example", contactPhone: "9876543210", utr: "123456789012" });
+  ws.addRow({ schoolName: "SSRVM IEMS", category: "Junior", topic: EXHIBITION_TOPICS[1], teamSize: 2, needsPower: "Yes", leader: "Example Leader (delete this row)", member2: "Example Member", contactName: "Mrs Example", contactPhone: "9876543210", utr: "123456789012" });
   const lists = wb.addWorksheet("Lists", { state: "hidden" });
   EXHIBITION_TOPICS.forEach((t, i) => (lists.getCell(i + 1, 1).value = t));
   const col = (key: string) => COLUMNS.findIndex((c) => c.key === key) + 1;
@@ -30,13 +32,16 @@ export async function offlineTemplate(): Promise<Buffer> {
   };
   list("topic", [`Lists!$A$1:$A$${EXHIBITION_TOPICS.length}`]);
   list("category", ['"Junior,Senior"']);
+  list("teamSize", ['"1,2,3"']);
+  list("needsPower", ['"Yes,No"']);
   for (const k of ["contactPhone", "utr"]) ws.getColumn(col(k)).numFmt = "@"; // keep long digits as text
   const note = wb.addWorksheet("How to fill");
   note.getColumn(1).width = 100;
   [
     "One row per offline form (one team of 1 to 3 students). Delete the example row.",
     "Category: Junior (classes 6 to 8) or Senior (classes 9 to 12). Theme: pick from the list.",
-    "Leader name is needed. Member 2 and Member 3: leave blank for a smaller team.",
+    "Team size: 1, 2 or 3 (blank = the number of names typed). Needs electricity: Yes or No, from the form.",
+    "Names: type the ones you can read, leader first. Unreadable or missing names can stay blank: they get placeholder names to fix later in People.",
     "School contact: the school's contact person and their 10-digit phone from the form.",
     "UTR: the 12-digit UPI reference from the form (one per team). Leave blank if they paid cash.",
     "Every student is marked paid (₹299 each). No emails are sent: note the AVANTRA IDs shown after the upload.",
@@ -68,7 +73,7 @@ export async function readOfflineSheet(file: Buffer): Promise<{ rows: { row: num
   for (let n = 2; n <= ws.rowCount; n++) {
     const v: Record<string, string> = {};
     for (const c of COLUMNS) v[c.key] = text(ws.getRow(n).getCell(at[c.header.toLowerCase()]));
-    if (!v.schoolName && !v.leader) continue; // empty row
+    if (!v.schoolName && !v.leader && !v.teamSize) continue; // empty row
     if (v.leader.includes("delete this row")) continue;
     const blank = (s: string) => s || undefined;
     const parsed = OfflineTeamRequest.safeParse({
@@ -76,6 +81,8 @@ export async function readOfflineSheet(file: Buffer): Promise<{ rows: { row: num
       category: v.category.toUpperCase() || undefined,
       topic: blank(v.topic),
       members: [v.leader, v.member2, v.member3].filter(Boolean),
+      teamSize: Number(v.teamSize) || [v.leader, v.member2, v.member3].filter(Boolean).length || undefined,
+      needsPower: { yes: true, no: false }[v.needsPower.toLowerCase()],
       contactName: v.contactName,
       contactPhone: v.contactPhone.replace(/\D/g, "").slice(-10),
       utr: blank(v.utr.replace(/\s/g, "")),

@@ -149,6 +149,10 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
 
   if (!p) return error ? <FormError message={error} /> : <p className={t.mute}>Loading…</p>;
   const { user: u, student: s } = p;
+  // Offline paper-form students (admin_offline_team): dummy email, and the "parent" fields hold the school's teacher contact.
+  const offline = u.email.endsWith("@avantra.invalid");
+  const teacher = offline ? p.payments.map((x) => x.note?.match(/school contact (.+?) \d{10}/)?.[1]).find(Boolean) : undefined;
+  const guardian = offline ? "Teacher (school contact)" : "Parent";
   // Fee switch: super admin only, and only for UPI payers who sent a UTR (never cash at the desk). Checked again in the DB.
   const feeSwitch = canEdit && !!s && p.payments.some((x) => x.method === "UPI" && x.utr) && !p.payments.some((x) => x.method === "OFFLINE" && x.status === "PAID");
   const back = <button type="button" className={t.ghost} onClick={() => onClose(changed)}>← Back to {backLabel}</button>;
@@ -245,8 +249,8 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
                   </SelectField>
                   <Field name="section" label="Section (optional)" value={form.section} onChange={set} error={errors.section} />
                   <Field name="referralCode" label="Ambassador code (optional)" value={form.referralCode} onChange={set} error={errors.referralCode} />
-                  <Field name="guardianEmail" label="Parent's email (optional)" type="email" value={form.guardianEmail} onChange={set} error={errors.guardianEmail} />
-                  <Field name="guardianPhone" label="Parent's phone (optional)" type="tel" value={form.guardianPhone} onChange={set} error={errors.guardianPhone} />
+                  <Field name="guardianEmail" label={`${guardian}'s email (optional)`} type="email" value={form.guardianEmail} onChange={set} error={errors.guardianEmail} />
+                  <Field name="guardianPhone" label={`${guardian}'s phone (optional)`} type="tel" value={form.guardianPhone} onChange={set} error={errors.guardianPhone} />
                 </>
               )}
             </div>
@@ -259,7 +263,7 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
           </form>
         ) : (
           <dl className={x.facts}>
-            <div><dt>Email</dt><dd>{u.email}</dd></div>
+            <div><dt>Email</dt><dd>{offline ? "None (offline form, no login)" : u.email}</dd></div>
             <div><dt>Phone</dt><dd>{u.phone ?? "—"}</dd></div>
             <div><dt>Role</dt><dd>{u.superAdmin ? "Super admin" : ROLES[u.role]}{u.disabledAt && ` (switched off ${when(u.disabledAt)})`}</dd></div>
             <div><dt>Joined</dt><dd>{when(u.createdAt)}</dd></div>
@@ -271,7 +275,7 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
                 <div><dt>School</dt><dd>{s.schoolName}</dd></div>
                 <div><dt>Class</dt><dd>{s.grade}{s.section && ` ${s.section}`}</dd></div>
                 <div><dt>Ambassador code</dt><dd className={t.mono}>{s.referralCode ?? "—"}</dd></div>
-                <div><dt>Parent</dt><dd>{[s.guardianEmail, s.guardianPhone].filter(Boolean).join(" · ") || "—"}</dd></div>
+                <div><dt>{guardian}</dt><dd>{[teacher, s.guardianEmail, s.guardianPhone].filter(Boolean).join(" · ") || "—"}</dd></div>
                 <div>
                   <dt>Fee</dt>
                   <dd>

@@ -1,6 +1,6 @@
 "use client";
 
-// The student's teams, one per team event they registered for. Opens once the ₹299 fee is paid.
+// The student's teams, one per team event they registered for. Open before paying; an exhibition team's final members are the paid ones.
 // Create a team, or join one by 6-letter invite code, by scanning the team's QR, or by asking a team
 // that has room and waiting for its leader.
 import React, { useCallback, useEffect, useState } from "react";
@@ -23,7 +23,8 @@ type Team = {
   inviteCode: string;
   projectTitle: string | null;
   topic: string | null;
-  members: { registrationId: string; isLeader: boolean; registration: { student: { avantraId: string; user: { name: string } } } }[];
+  needsPower: boolean | null;
+  members: { registrationId: string; isLeader: boolean; registration: { student: { avantraId: string; feePaid: boolean; user: { name: string } } } }[];
   joinRequests: { registrationId: string; registration: { student: { avantraId: string; user: { name: string } } } }[];
 };
 type OpenTeam = { id: string; name: string; projectTitle: string | null; members: number; leaderName: string | null; school: string | null; requested: boolean };
@@ -49,18 +50,18 @@ export default function TeamsPage() {
     ]);
     const paid = !!p.student?.feePaidAt;
     // A team QR or link opens /dashboard/teams?join=CODE. The code is kept on this phone (dashboard data.tsx)
-    // until the student has registered and paid; then they join here.
+    // until the student has registered; then they join here.
     const code = InviteCode.safeParse(new URLSearchParams(window.location.search).get("join"));
     if (code.success) {
       pendingInvite.set(code.data);
       window.history.replaceState(null, "", "/dashboard/teams");
     }
     const invite = pendingInvite.get();
-    if (invite && paid) {
+    if (invite) {
       const joined = await api("/teams/join", { inviteCode: invite }).then(
         () => true,
         (e: ApiError) => {
-          setJoinNote(e.message);
+          setJoinNote(e.status === 403 ? "You're invited to a team. Register for the Science Exhibition first; then you'll join it here." : e.message);
           if (e.status !== 403) pendingInvite.clear(); // 403: not registered yet, so keep the invite for later
           return false;
         },
@@ -70,7 +71,7 @@ export default function TeamsPage() {
         setJoinNote("You joined the team.");
         return load();
       }
-    } else if (invite) setJoinNote(r.length ? "You're invited to a team. You'll join it here as soon as your fee is confirmed." : "You're invited to a team. Register for the Science Exhibition and pay the fee; then you'll join it here.");
+    }
     setFeePaid(paid);
     setItems(r.flatMap((reg) => ev.filter((e) => e.id === reg.eventId && e.teamMax > 1).map((event) => ({ event, reg }))));
   }, []);
@@ -114,23 +115,6 @@ export default function TeamsPage() {
           </section>
         ) : !items ? (
           <p className={t.mute} role="status">Loading…</p>
-        ) : !feePaid ? (
-          <section className={t.panel} aria-labelledby="locked">
-            <div className={t.panelHead}>
-              <h2 id="locked">Teams open after payment</h2>
-              <span className={t.status} data-tone={reviewing ? "warn" : undefined}>{reviewing ? "Under review" : "Locked"}</span>
-            </div>
-            <p className={t.mute} style={{ margin: "0 0 16px" }}>
-              {items.length && reviewing
-                ? "Your payment is under review. Teams open as soon as the school confirms it."
-                : items.length
-                ? "You're registered. Pay the ₹299 fee and you can start or join a team right away."
-                : "Register for the Science Exhibition and pay the ₹299 fee, then start or join a team."}
-            </p>
-            <Link href={items.length ? "/dashboard/pay" : "/dashboard/events?event=exhibition&step=theme"} className={t.btn}>
-              {items.length ? (reviewing ? "View payment" : "Pay now") : "Register"}
-            </Link>
-          </section>
         ) : !items.length ? (
           <section className={t.panel}>
             <p className={t.mute} style={{ margin: 0 }}>
@@ -146,7 +130,7 @@ export default function TeamsPage() {
             )}
             <ul className={styles.list}>
               {items.map(({ event, reg }) => (
-                <TeamCard key={reg.id} event={event} reg={reg} onChange={() => Promise.all([load(), refreshDashboard()]).then(() => {})} />
+                <TeamCard key={reg.id} event={event} reg={reg} paid={feePaid} reviewing={reviewing} onChange={() => Promise.all([load(), refreshDashboard()]).then(() => {})} />
               ))}
             </ul>
           </>
@@ -156,7 +140,8 @@ export default function TeamsPage() {
           <section className={t.panel} aria-labelledby="how">
             <h2 id="how">How teams work</h2>
             <ul className={t.mute} style={{ margin: 0, paddingLeft: "1.2em", listStyle: "disc", display: "grid", gap: 8 }}>
-              <li>A team has 1, 2 or 3 students. Entering alone? Start a team with just you in it; only teams are judged. Anyone who has paid can start one and becomes its leader.</li>
+              <li>A team has 1, 2 or 3 students. Entering alone? Start a team with just you in it; only teams are judged. Anyone registered can start one, before paying, and becomes its leader.</li>
+              <li>Each member pays their own ₹299. Only paid members are in the final team (judged, with certificates); the others stay listed until they pay.</li>
               <li>Friends join with your 6-letter code, your invite link or the team&apos;s QR.</li>
               <li>You can also ask up to 5 open teams to let you in. The leader accepts or declines, and once one accepts, your other requests are cancelled.</li>
               <li>If the leader leaves, the longest-standing member takes over. A team can&apos;t change once the judges have scored it.</li>
@@ -169,7 +154,7 @@ export default function TeamsPage() {
   );
 }
 
-function TeamCard({ event: e, reg, onChange }: { event: Event; reg: Reg; onChange: () => Promise<void> }) {
+function TeamCard({ event: e, reg, paid, reviewing, onChange }: { event: Event; reg: Reg; paid: boolean; reviewing: boolean; onChange: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // Every action: call the API, then reload the page's data so all cards stay in step.
@@ -193,7 +178,7 @@ function TeamCard({ event: e, reg, onChange }: { event: Event; reg: Reg; onChang
         <span className={styles.meta}>{e.teamMin === e.teamMax ? `Teams of ${e.teamMax}` : `Teams of ${e.teamMin}–${e.teamMax}`}</span>
       </div>
       <div className={styles.team}>
-        {team ? <TeamView event={e} team={team} leader={reg.teamMember!.isLeader} busy={busy} run={run} /> : <TeamForms event={e} regId={reg.id} topic={reg.topic} busy={busy} run={run} />}
+        {team ? <TeamView event={e} team={team} leader={reg.teamMember!.isLeader} paid={paid} reviewing={reviewing} busy={busy} run={run} /> : <TeamForms event={e} regId={reg.id} topic={reg.topic} busy={busy} run={run} />}
       </div>
       <FormError message={error} />
     </li>
@@ -203,8 +188,11 @@ function TeamCard({ event: e, reg, onChange }: { event: Event; reg: Reg; onChang
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 const TEAM_TABS = { create: "Create team", join: "Join team" } as const;
 
-function TeamView({ event: e, team, leader, busy, run }: { event: Event; team: Team; leader: boolean; busy: boolean; run: Run }) {
+function TeamView({ event: e, team, leader, paid, reviewing, busy, run }: { event: Event; team: Team; leader: boolean; paid: boolean; reviewing: boolean; busy: boolean; run: Run }) {
   const n = team.members.length;
+  const exhibition = e.category === "EXHIBITION";
+  const paidCount = team.members.filter((m) => m.registration.student.feePaid).length;
+  const final = !exhibition || paidCount >= e.teamMin; // exhibition: the final team is its paid members
   const [qr, setQr] = useState("");
   const [shared, setShared] = useState("");
   const link = () => `${window.location.origin}/dashboard/teams?join=${team.inviteCode}`; // logged-out friends log in, then come back here
@@ -235,10 +223,19 @@ function TeamView({ event: e, team, leader, busy, run }: { event: Event; team: T
     <>
       <div className={styles.teamTop}>
         <h4 className={styles.teamName}>{team.name}</h4>
-        <span className={t.status} data-tone={ready ? "ok" : "warn"}>
-          {full ? "Team complete" : ready ? `Ready · room for ${e.teamMax - n} more` : `Needs ${e.teamMin - n} more`}
+        <span className={t.status} data-tone={ready && final ? "ok" : "warn"}>
+          {!final ? "Not final · nobody has paid yet" : full ? "Team complete" : ready ? `Ready · room for ${e.teamMax - n} more` : `Needs ${e.teamMin - n} more`}
         </span>
       </div>
+      {exhibition && !paid && (
+        <p className={styles.fee} role="status">
+          {reviewing ? "Your payment is under review. " : "You're in the team, but not in the final team until you pay your ₹299. "}
+          <Link href="/dashboard/pay" className={account.link}>{reviewing ? "View payment" : "Pay now"}</Link>
+        </p>
+      )}
+      {exhibition && paid && paidCount < n && (
+        <p className={styles.meta} style={{ margin: "8px 0 0" }}>Your final team is the {paidCount} paid {paidCount === 1 ? "member" : "members"}. The others join it once they pay.</p>
+      )}
       {leader && !editing && (
         <button type="button" className={account.link} disabled={busy} onClick={() => setEditing(true)} style={{ marginTop: 6 }}>
           Edit team details
@@ -258,6 +255,12 @@ function TeamView({ event: e, team, leader, busy, run }: { event: Event; team: T
           <div>
             <dt>Theme</dt>
             <dd>{team.topic}</dd>
+          </div>
+        )}
+        {e.category === "EXHIBITION" && (
+          <div>
+            <dt>Electricity</dt>
+            <dd>{team.needsPower === null ? (leader ? "Not answered yet: tap “Edit team details”" : "Not answered yet (your leader can set it)") : team.needsPower ? "Needs a power supply" : "No power needed"}</dd>
           </div>
         )}
         <div>
@@ -288,7 +291,10 @@ function TeamView({ event: e, team, leader, busy, run }: { event: Event; team: T
                 {m.registration.student.user.name}
                 {m.isLeader && <span className={styles.leaderTag}>Leader</span>}
               </strong>
-              <span className={styles.meta}>{m.registration.student.avantraId}</span>
+              <span className={styles.meta}>
+                {m.registration.student.avantraId}
+                {exhibition && (m.registration.student.feePaid ? " · Paid" : " · Not paid, not in the final team")}
+              </span>
             </span>
             {leader && !m.isLeader && (
               <button
@@ -384,7 +390,7 @@ function TeamView({ event: e, team, leader, busy, run }: { event: Event; team: T
 // Leader only: fix the name, project title and theme (update_team; locked once judging starts).
 function TeamEdit({ event: e, team, busy, run, onDone }: { event: Event; team: Team; busy: boolean; run: Run; onDone: () => void }) {
   const exhibition = e.category === "EXHIBITION";
-  const [f, setF] = useState({ name: team.name, projectTitle: team.projectTitle ?? "", topic: team.topic ?? "" });
+  const [f, setF] = useState({ name: team.name, projectTitle: team.projectTitle ?? "", topic: team.topic ?? "", power: team.needsPower === null ? "" : team.needsPower ? "yes" : "no" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const id = (field: string) => `${e.slug}-edit-${field}`;
   const set = (field: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -400,10 +406,11 @@ function TeamEdit({ event: e, team, busy, run, onDone }: { event: Event; team: T
     if (name.length < 2 || name.length > 60) found.name = "2 to 60 characters.";
     if (exhibition && (projectTitle.length < 3 || projectTitle.length > 150)) found.projectTitle = "3 to 150 characters.";
     if (exhibition && !f.topic) found.topic = "Pick a theme.";
+    if (exhibition && !f.power) found.power = "Pick Yes or No.";
     setErrors(found);
     if (Object.keys(found).length) return;
     run(async () => {
-      await api(`/teams/${team.id}`, { name, ...(exhibition && { projectTitle, topic: f.topic }) }, "PATCH");
+      await api(`/teams/${team.id}`, { name, ...(exhibition && { projectTitle, topic: f.topic, needsPower: f.power === "yes" }) }, "PATCH");
       onDone();
     });
   }
@@ -421,6 +428,7 @@ function TeamEdit({ event: e, team, busy, run, onDone }: { event: Event; team: T
             ))}
           </SelectField>
           <p className={styles.meta} style={{ margin: 0 }}>A new theme applies to the whole team.</p>
+          <PowerField id={id("power")} value={f.power} onChange={set("power")} error={errors.power} />
         </>
       )}
       <div className={styles.actions}>
@@ -435,9 +443,19 @@ function TeamEdit({ event: e, team, busy, run, onDone }: { event: Event; team: T
   );
 }
 
+function PowerField({ id, value, onChange, error }: { id: string; value: string; onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void; error?: string }) {
+  return (
+    <SelectField name={id} label="Does your project need an electricity supply?" value={value} onChange={onChange} error={error}>
+      <option value="">Select</option>
+      <option value="yes">Yes, it needs a power point</option>
+      <option value="no">No</option>
+    </SelectField>
+  );
+}
+
 function TeamForms({ event: e, regId, topic, busy, run }: { event: Event; regId: string; topic: string | null; busy: boolean; run: Run }) {
   const exhibition = e.category === "EXHIBITION";
-  const [f, setF] = useState({ name: "", projectTitle: "", topic: topic ?? "", code: "" }); // exhibition: the leader's theme
+  const [f, setF] = useState({ name: "", projectTitle: "", topic: topic ?? "", power: "", code: "" }); // exhibition: the leader's theme
   const [errors, setErrors] = useState<Record<string, string>>({});
   const id = (field: string) => `${e.slug}-${field}`; // several cards can show these forms at once
   const set = (field: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -453,9 +471,10 @@ function TeamForms({ event: e, regId, topic, busy, run }: { event: Event; regId:
     if (name.length < 2 || name.length > 60) found.name = "2 to 60 characters.";
     if (exhibition && (projectTitle.length < 3 || projectTitle.length > 150)) found.projectTitle = "3 to 150 characters.";
     if (exhibition && !f.topic) found.topic = "Pick a topic.";
+    if (exhibition && !f.power) found.power = "Pick Yes or No.";
     setErrors(found);
     if (Object.keys(found).length) return;
-    run(() => api("/teams", { eventId: e.id, name, ...(exhibition && { projectTitle, topic: f.topic }) }));
+    run(() => api("/teams", { eventId: e.id, name, ...(exhibition && { projectTitle, topic: f.topic, needsPower: f.power === "yes" }) }));
   }
 
   function join(ev: React.FormEvent) {
@@ -484,6 +503,7 @@ function TeamForms({ event: e, regId, topic, busy, run }: { event: Event; regId:
                   <option key={t}>{t}</option>
                 ))}
               </SelectField>}
+              <PowerField id={id("power")} value={f.power} onChange={set("power")} error={errors.power} />
             </>
           )}
           <button type="submit" className={styles.btn} disabled={busy}>

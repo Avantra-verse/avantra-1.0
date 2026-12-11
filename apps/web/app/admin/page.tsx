@@ -109,6 +109,24 @@ type Stats = {
 };
 
 // Coloured tile for the overview.
+// Emails every paid exhibition student who is in no team yet (offline-form students have no email and always have a team).
+function RemindNoTeam({ count }: { count: number }) {
+  const act = useAction();
+  async function send() {
+    if (!confirm(`Email a reminder to the ${count} paid students who have no team yet? Each press emails them again.`)) return;
+    await act.run(() => api<number>("/admin/remind-no-team", {}), (n) => `Reminder queued for ${n} ${n === 1 ? "student" : "students"}.`);
+  }
+  return (
+    <div className={t.inline} style={{ margin: "12px 0" }}>
+      <button type="button" className={t.ghost} disabled={act.busy} onClick={send}>
+        {act.busy ? "Sending…" : `Remind the ${count} with no team (email)`}
+      </button>
+      <FormError message={act.error} />
+      {act.note && <p role="status">{act.note}</p>}
+    </div>
+  );
+}
+
 function Overview({ name }: { name: string }) {
   const { data: s, error, reload } = useLoad<Stats>("/admin/stats");
   if (!s) return error ? <FormError message={error} /> : <p className={t.mute}>Loading…</p>;
@@ -179,6 +197,7 @@ function Overview({ name }: { name: string }) {
           <Stat value={teams} label="teams formed" tone="green" />
           <Stat value={`${sizes["1"]} · ${sizes["2"]} · ${sizes["3"]}`} label="teams of 1 · 2 · 3" tone="pink" />
         </div>
+        {s.exhibition.paidNoTeam > 0 && <RemindNoTeam count={s.exhibition.paidNoTeam} />}
         <div className={o.split}>
           <div>
             <h3 className={o.groupTitle}>Team sizes</h3>
@@ -360,7 +379,7 @@ function MarkPaid() {
   );
 }
 
-const emptyTeam = { schoolName: "", category: "", topic: "", leader: "", member2: "", member3: "", contactName: "", contactPhone: "", utr: "", note: "" };
+const emptyTeam = { schoolName: "", category: "", topic: "", teamSize: "", needsPower: "", leader: "", member2: "", member3: "", contactName: "", contactPhone: "", utr: "", note: "" };
 type TeamMade = { team: string; members: { name: string; avantraId: string }[] };
 
 function OfflineTeam() {
@@ -382,7 +401,9 @@ function OfflineTeam() {
       schoolName: form.schoolName,
       category: blank(form.category),
       topic: blank(form.topic),
-      members: [form.leader, form.member2, form.member3].map((v) => v.trim()).filter(Boolean),
+      members: [form.leader, form.member2, form.member3].slice(0, Number(form.teamSize) || 3).map((v) => v.trim()).filter(Boolean), // hidden fields don't count
+      teamSize: Number(form.teamSize) || undefined,
+      needsPower: form.needsPower ? form.needsPower === "yes" : undefined,
       contactName: form.contactName,
       contactPhone: form.contactPhone.replace(/\D/g, "").slice(-10),
       utr: paidBy === "upi" ? form.utr.replace(/\s/g, "") : undefined,
@@ -391,7 +412,8 @@ function OfflineTeam() {
     if (!parsed.success) {
       const found: Record<string, string> = {};
       for (const i of parsed.error.issues) found[String(i.path[0])] ??= i.message;
-      if (!form.leader.trim()) found.leader = found.members ?? "Type the leader’s name";
+      if (found.members) found.leader = found.members;
+      if (!form.teamSize) found.teamSize = "Pick the team size";
       return setErrors(found);
     }
     const r = await act.run(() => api<TeamMade>("/admin/offline-team", parsed.data));
@@ -404,7 +426,7 @@ function OfflineTeam() {
   return (
     <section className={t.panel} aria-labelledby="offteam">
       <h2 id="offteam">Offline team form</h2>
-      <p className={t.mute}>One paper form = one Science Exhibition team of 1 to 3. Makes each student, the team with its theme, and marks everyone paid (₹{siteConfig.fee.exhibition} each). No emails: write the AVANTRA IDs on the form.</p>
+      <p className={t.mute}>One paper form = one Science Exhibition team of 1 to 3. Type the names you can read; the rest get placeholder names (fix them later in People). Makes each student, the team with its theme, and marks everyone paid (₹{siteConfig.fee.exhibition} each). No emails: write the AVANTRA IDs on the form.</p>
       {made && (
         <div className={`${t.result} ${t.ok}`} role="status" style={{ marginBottom: 18 }}>
           <strong>{made.team}</strong>: registered and paid.
@@ -429,9 +451,20 @@ function OfflineTeam() {
               <option key={x} value={x}>{x}</option>
             ))}
           </SelectField>
-          <Field name="leader" label="Leader's name" value={form.leader} onChange={set} error={errors.leader} />
-          <Field name="member2" label="Member 2 (optional)" value={form.member2} onChange={set} />
-          <Field name="member3" label="Member 3 (optional)" value={form.member3} onChange={set} />
+          <SelectField name="teamSize" label="Team size" value={form.teamSize} onChange={set} error={errors.teamSize}>
+            <option value="">Pick…</option>
+            {[1, 2, 3].map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </SelectField>
+          <SelectField name="needsPower" label="Needs electricity?" value={form.needsPower} onChange={set} error={errors.needsPower}>
+            <option value="">Pick…</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </SelectField>
+          <Field name="leader" label="Leader's name (if readable)" value={form.leader} onChange={set} error={errors.leader} />
+          {Number(form.teamSize) >= 2 && <Field name="member2" label="Member 2 (if readable)" value={form.member2} onChange={set} />}
+          {Number(form.teamSize) >= 3 && <Field name="member3" label="Member 3 (if readable)" value={form.member3} onChange={set} />}
           <Field name="contactName" label="School contact's name" value={form.contactName} onChange={set} error={errors.contactName} />
           <Field name="contactPhone" label="School contact's phone" type="tel" inputMode="numeric" placeholder="10-digit mobile" value={form.contactPhone} onChange={set} error={errors.contactPhone} />
           <SelectField name="teamPaidBy" label="Paid by" value={paidBy} onChange={(e) => setPaidBy(e.target.value as "upi" | "cash")}>

@@ -70,22 +70,22 @@ function Checklist({ s, exhibition, reviewing }: { s: Student; exhibition: MyReg
       action: "Register",
     },
     {
-      title: `Pay the ₹${feeTotal(s.accommodation)} fee`,
-      sub: s.feePaidAt ? "Paid. The school confirmed it." : reviewing ? "Sent. The school is checking your UTR." : "Pay by UPI to the school, then send the UTR.",
-      done: !!s.feePaidAt,
-      waiting: reviewing,
-      href: "/dashboard/pay",
-      action: reviewing ? "View" : "Pay now",
-    },
-    {
       title: `Team of ${min === max ? max : `${min} to ${max}`}`,
       sub: team ? `${team.name} · ${team.members.length} of ${max}${team.members.length < min ? ", share your code to fill it" : team.members.length < max ? ", all set (friends can still join)" : ", all set"}` : "Start a team (on your own is fine) or join a friend's.",
       done: !!team && team.members.length >= min,
       href: "/dashboard/teams",
       action: team ? "Open team" : "Find a team",
     },
+    {
+      title: `Pay the ₹${feeTotal(s.accommodation)} fee`,
+      sub: s.feePaidAt ? "Paid. The school confirmed it." : reviewing ? "Sent. The school is checking your UTR." : "Pay by UPI to the school, then send the UTR. Only paid members are in the final team.",
+      done: !!s.feePaidAt,
+      waiting: reviewing,
+      href: "/dashboard/pay",
+      action: reviewing ? "View" : "Pay now",
+    },
   ];
-  // A payment under review stays the next step ("View"): teams can't open until the school confirms it.
+  // Team first, then pay: only paid members are in the final team.
   const next = steps.findIndex((x) => !x.done);
   return (
     <ol className={d.doors}>
@@ -190,7 +190,7 @@ function StudentDashboard({ me, s, w, regs }: { me: Me; s: Student; w: WallMe | 
               <div className={t.panelHead}>
                 <h2 id="exhibition">Science Exhibition</h2>
                 <span className={t.status} data-tone={s.feePaidAt ? "ok" : reviewing ? "warn" : undefined}>
-                  {team && team.members.length >= exhibition!.event.teamMin ? "Ready" : s.feePaidAt ? "Fee paid" : reviewing ? "Under review" : exhibition ? "Registered" : "Not registered"}
+                  {team && team.members.length >= exhibition!.event.teamMin && team.members.some((m) => m.registration.student.feePaid) ? "Final" : team && !s.feePaidAt && !reviewing ? "Team made · pay to finish" : s.feePaidAt ? "Fee paid" : reviewing ? "Under review" : exhibition ? "Registered" : "Not registered"}
                 </span>
               </div>
               <p className={t.mute} style={{ margin: "0 0 14px" }}>

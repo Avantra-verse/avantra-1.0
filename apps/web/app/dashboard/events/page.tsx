@@ -1,8 +1,8 @@
 "use client";
 
 // Every event, open to anyone. Each card opens a details popup with a Register button; the exhibition then
-// asks for a theme and sends the student on to pay the ₹299 fee. Teams are formed on /dashboard/teams once
-// the fee is paid, so cards here only say how big a team can be.
+// asks for a theme and sends the student on to make their team (/dashboard/teams), then to pay the ₹299 fee.
+// Only paid members are in the final team.
 // /dashboard/events?event=SLUG&step=theme opens a popup straight away (the dashboard's Register button).
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -135,7 +135,7 @@ export default function EventsPage() {
                         <span className={styles.pill}>{exhibition ? "₹299 per student" : "Free"}</span>
                         {reg ? (
                           <span className={styles.pill} data-on>
-                            {exhibition && !feePaid ? (reviewing ? "Registered · fee under review" : "Registered · pay to finish") : "Registered ✓"}
+                            {exhibition && !reg.teamMember ? "Registered · make your team" : exhibition && !feePaid ? (reviewing ? "Registered · fee under review" : "Registered · pay to finish") : "Registered ✓"}
                           </span>
                         ) : (
                           !e.registrationOpen && <span className={styles.pill}>Registration closed</span>
@@ -155,6 +155,10 @@ export default function EventsPage() {
                           <button type="button" className={styles.btn} onClick={() => show({ slug: e.slug, step: "theme" })}>
                             Step through: register
                           </button>
+                        ) : reg && exhibition && !reg.teamMember ? (
+                          <Link href="/dashboard/teams" className={styles.btn}>
+                            Make your team
+                          </Link>
                         ) : reg && exhibition && !feePaid ? (
                           <Link href="/dashboard/pay" className={styles.btn}>
                             {reviewing ? "Payment under review" : `Pay ₹${feeTotal(!!dash?.accommodation)}`}
@@ -344,7 +348,11 @@ function EventDialog({
           Registered ✓{exhibition && ` · ${reg.topic ?? team?.topic ?? "no theme"}`}
           {exhibition && feePaid && " · Fee paid"}
         </p>
-        {exhibition && !feePaid ? (
+        {exhibition && !team ? (
+          <Link href="/dashboard/teams" className={account.submitBtn} style={linkBtn}>
+            Next: make or join your team
+          </Link>
+        ) : exhibition && !feePaid ? (
           <Link href="/dashboard/pay" className={account.submitBtn} style={linkBtn}>
             {reviewing ? "Payment under review" : `Pay ₹${feeTotal(!!dashStudent?.accommodation)} to finish`}
           </Link>
@@ -371,7 +379,7 @@ function EventDialog({
           ← Back
         </button>
         <button type="submit" form={`${e.slug}-theme`} className={account.submitBtn} disabled={busy} style={{ marginTop: 0 }}>
-          {busy ? "Registering…" : stayStep ? `Register & pay ₹${feeTotal(stay)}` : "Next: stay"}
+          {busy ? "Registering…" : stayStep ? "Register, then make your team" : "Next: stay"}
         </button>
       </div>
     );
@@ -403,11 +411,11 @@ function EventDialog({
 
         {exhibition && student && (
           <ol className={`${steps.steps} ${styles.steps}`} aria-label="Registration steps">
-            {["Details", "Theme", "Stay", "Pay"].map((label, i) => (
+            {["Details", "Theme", "Stay", "Team", "Pay"].map((label, i) => (
               <li
                 key={label}
-                aria-current={i === (onTheme ? (stayStep ? 2 : 1) : reg && !feePaid ? 3 : reg ? -1 : 0) ? "step" : undefined}
-                data-done={(i === 0 && (onTheme || !!reg)) || (i === 1 && ((onTheme && stayStep) || !!reg)) || (i === 2 && !!reg) || (i === 3 && feePaid) || undefined}
+                aria-current={i === (onTheme ? (stayStep ? 2 : 1) : reg && !team ? 3 : reg && !feePaid ? 4 : reg ? -1 : 0) ? "step" : undefined}
+                data-done={(i === 0 && (onTheme || !!reg)) || (i === 1 && ((onTheme && stayStep) || !!reg)) || (i === 2 && !!reg) || (i === 3 && !!team) || (i === 4 && feePaid) || undefined}
               >
                 {label}
               </li>
@@ -428,7 +436,7 @@ function EventDialog({
                 run(async () => {
                   await api("/registrations", { eventId: e.id, topic: chosen });
                   await api("/profile/accommodation", { on: stay }, "PUT");
-                }).then((ok) => ok && router.push("/dashboard/pay"));
+                }).then((ok) => ok && router.push("/dashboard/teams")); // the team page joins a saved invite, or lets them start one
               }}
             >
               {stayStep ? (
@@ -440,8 +448,8 @@ function EventDialog({
               </p>
               {teamTopic ? (
                 <p className={styles.note}>
-                  You&apos;re joining team <strong>{invite!.name}</strong>, so your theme is the team&apos;s: <strong>{teamTopic}</strong>. After you pay,
-                  you&apos;ll join the team automatically.
+                  You&apos;re joining team <strong>{invite!.name}</strong>, so your theme is the team&apos;s: <strong>{teamTopic}</strong>. Once you
+                  register, you&apos;ll join the team automatically.
                 </p>
               ) : (
               <fieldset className={account.fieldset}>

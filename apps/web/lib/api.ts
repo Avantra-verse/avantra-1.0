@@ -145,7 +145,7 @@ const routes: Record<string, (body: Body) => Promise<unknown>> = {
   "POST /registrations": ({ eventId, topic }) => rpc("register_event", { p_event_id: eventId, p_topic: topic }),
   "DELETE /registrations/:id": ({ id }) => rpc("withdraw_registration", { p_registration_id: id }),
   "GET /teams": ({ eventId }) => rpc("open_teams", { p_event_id: eventId }),
-  "POST /teams": ({ eventId, name, projectTitle, topic }) => rpc("create_team", { p_event_id: eventId, p_name: name, p_project_title: projectTitle, p_topic: topic }),
+  "POST /teams": ({ eventId, name, projectTitle, topic, needsPower }) => rpc("create_team", { p_event_id: eventId, p_name: name, p_project_title: projectTitle, p_topic: topic, p_needs_power: needsPower }),
   "POST /teams/join": ({ inviteCode }) => rpc("join_team", { p_invite_code: inviteCode }),
   "POST /teams/preview": ({ inviteCode }) => rpc("team_preview", { p_invite_code: inviteCode }),
   "POST /teams/:id/requests": ({ id }) => rpc("request_join", { p_team_id: id }),
@@ -154,7 +154,7 @@ const routes: Record<string, (body: Body) => Promise<unknown>> = {
   "POST /teams/:id/leave": ({ id }) => rpc("leave_team", { p_team_id: id }),
   "DELETE /teams/:id/members/:reg": ({ id, reg }) => rpc("remove_member", { p_team_id: id, p_registration_id: reg }),
   "POST /teams/:id/invite-code": ({ id }) => rpc("new_invite_code", { p_team_id: id }),
-  "PATCH /teams/:id": ({ id, name, projectTitle, topic }) => rpc("update_team", { p_team_id: id, p_name: name, p_project_title: projectTitle, p_topic: topic }),
+  "PATCH /teams/:id": ({ id, name, projectTitle, topic, needsPower }) => rpc("update_team", { p_team_id: id, p_name: name, p_project_title: projectTitle, p_topic: topic, p_needs_power: needsPower }),
 
   // Fee by UPI and the Engagement Wall: supabase/migrations/*_fee_and_wall.sql
   "POST /payments/upi": ({ utr }) => rpc("submit_upi_payment", { p_utr: utr }),
@@ -196,6 +196,7 @@ const routes: Record<string, (body: Body) => Promise<unknown>> = {
   "POST /admin/admins/:id/enable": ({ id }) => rpc("admin_set_admin_disabled", { p_user_id: id, p_disabled: false }),
   "GET /admin/messages": () => rpc("admin_messages"),
   "GET /admin/teams": () => rpc("admin_teams"),
+  "POST /admin/remind-no-team": () => rpc("admin_remind_no_team"),
   "PATCH /admin/messages/:id": ({ id, category, resolved }) => rpc("admin_message_update", { p_id: Number(id), p_category: category, p_resolved: resolved }),
   "GET /admin/people": () => rpc("admin_people"),
   "GET /admin/people/:id": ({ id }) => rpc("admin_person", { p_user_id: id }),

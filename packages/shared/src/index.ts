@@ -137,12 +137,14 @@ export const OfflineTeamRequest = z.object({
   schoolName,
   category: z.enum(['JUNIOR', 'SENIOR'], 'Pick Junior or Senior'),
   topic: ExhibitionTopic,
-  members: z.array(name).min(1, 'Type the leader’s name').max(3, 'At most 3 students'),
+  teamSize: z.number().int().min(1, 'Pick the team size').max(3),
+  members: z.array(name).max(3, 'At most 3 students'), // names the desk could read, leader first; the rest get placeholders
+  needsPower: z.boolean('Pick Yes or No'),
   contactName: name,
   contactPhone: phone,
   utr: z.string().trim().regex(/^\d{12}$/, 'UTR is 12 digits').optional(), // blank = cash
   note: z.string().trim().max(200).optional(),
-});
+}).refine((v) => v.members.length <= v.teamSize, { message: 'More names than the team size', path: ['teamSize'] });
 export type OfflineTeamRequest = z.infer<typeof OfflineTeamRequest>;
 
 const eventFields = z.object({
@@ -183,10 +185,11 @@ export const CreateTeamRequest = z.object({
   name: teamName,
   projectTitle: projectTitle.optional(), // exhibition only, required there
   topic: ExhibitionTopic.optional(), // exhibition only, required there
+  needsPower: z.boolean().optional(), // exhibition only, required there
 });
 export type CreateTeamRequest = z.infer<typeof CreateTeamRequest>;
 
-export const UpdateTeamRequest = z.object({ name: teamName, projectTitle, topic: ExhibitionTopic }).partial();
+export const UpdateTeamRequest = z.object({ name: teamName, projectTitle, topic: ExhibitionTopic, needsPower: z.boolean() }).partial();
 export type UpdateTeamRequest = z.infer<typeof UpdateTeamRequest>;
 
 export const InviteCode = z
