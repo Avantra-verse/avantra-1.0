@@ -153,8 +153,9 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
   const offline = u.email.endsWith("@avantra.invalid");
   const teacher = offline ? p.payments.map((x) => x.note?.match(/school contact (.+?) \d{10}/)?.[1]).find(Boolean) : undefined;
   const guardian = offline ? "Teacher (school contact)" : "Parent";
-  // Fee switch: super admin only, and only for UPI payers who sent a UTR (never cash at the desk). Checked again in the DB.
-  const feeSwitch = canEdit && !!s && p.payments.some((x) => x.method === "UPI" && x.utr) && !p.payments.some((x) => x.method === "OFFLINE" && x.status === "PAID");
+  // Fee switch: super admin only (checked again in the DB); never for cash taken at the desk. No UTR needed: paid then records "set paid by super admin".
+  const feeSwitch = canEdit && !!s && !p.payments.some((x) => x.method === "OFFLINE" && x.status === "PAID" && !x.note?.startsWith("set paid by super admin"));
+  const hasUtr = p.payments.some((x) => x.method === "UPI" && x.utr);
   const back = <button type="button" className={t.ghost} onClick={() => onClose(changed)}>← Back to {backLabel}</button>;
 
   const edit = () =>
@@ -171,7 +172,7 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const feeNote = feeSwitch && form?.feePaid !== (s!.feePaidAt ? "yes" : "no")
-      ? form?.feePaid === "yes" ? "\n\nThe fee will be marked PAID (their UPI payment is confirmed) and they get the fee email." : "\n\nThe fee will be marked NOT PAID: their UPI payment is marked failed, their badge locks again and they get the \"try again\" email."
+      ? form?.feePaid === "yes" ? `\n\nThe fee will be marked PAID (${form?.feeUtr?.trim() ? `UPI, UTR ${form.feeUtr.trim()}` : hasUtr ? "their UPI payment is confirmed" : "no UTR: recorded as set paid by super admin"}) and they get the fee email.` : "\n\nThe fee will be marked NOT PAID: their payment is marked refunded and their badge locks again."
       : "";
     if (!form || !confirm(`Save these changes to ${u.name}'s account?${feeNote}`)) return;
     const r = await act.run(async () => {
@@ -189,12 +190,16 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
     }
   }
 
+  // Marking paid goes through the Edit form, which has the UTR and remark fields.
+  const markPaid = () => {
+    edit();
+    setForm((f) => f && { ...f, feePaid: "yes" });
+  };
+
   async function setFee(paid: boolean) {
-    const msg = paid
-      ? `Mark ${u.name}'s fee as PAID? Their UPI payment is confirmed, their badge unlocks and they get the fee email.`
-      : `Mark ${u.name}'s fee as NOT PAID? Their UPI payment is marked failed, their badge locks again and they get the "try again" email.`;
-    if (!confirm(msg)) return;
-    const r = await act.run(() => api(`/admin/people/${id}/fee`, { paid }).then(() => true), () => (paid ? "Fee marked paid." : "Fee marked not paid."));
+    if (paid) return markPaid();
+    if (!confirm(`Mark ${u.name}'s fee as NOT PAID? Their payment is marked refunded and their badge locks again.`)) return;
+    const r = await act.run(() => api(`/admin/people/${id}/fee`, { paid }).then(() => true), () => "Fee marked not paid.");
     if (r) {
       setChanged(true);
       reload();
@@ -236,10 +241,16 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
               {s && (
                 <>
                   {feeSwitch && (
-                    <SelectField name="feePaid" label="Fee (UPI with UTR)" value={form.feePaid} onChange={set} error={errors.feePaid}>
+                    <SelectField name="feePaid" label="Fee" value={form.feePaid} onChange={set} error={errors.feePaid}>
                       <option value="yes">Paid</option>
                       <option value="no">Not paid</option>
                     </SelectField>
+                  )}
+                  {feeSwitch && !s.feePaidAt && form.feePaid === "yes" && (
+                    <>
+                      <Field name="feeUtr" label={hasUtr ? "UTR (optional, replaces the one they sent)" : "UTR (optional, 12 digits)"} inputMode="numeric" value={form.feeUtr ?? ""} onChange={set} error={errors.feeUtr} />
+                      <Field name="feeRemark" label="Payment remark (optional)" maxLength={200} value={form.feeRemark ?? ""} onChange={set} error={errors.feeRemark} />
+                    </>
                   )}
                   <Field name="schoolName" label="School" value={form.schoolName} onChange={set} error={errors.schoolName} />
                   <SelectField name="grade" label="Class" value={form.grade} onChange={set} error={errors.grade}>
