@@ -156,12 +156,15 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
   // Fee switch: super admin only (checked again in the DB); never for cash taken at the desk. No UTR needed: paid then records "set paid by super admin".
   const feeSwitch = canEdit && !!s && !p.payments.some((x) => x.method === "OFFLINE" && x.status === "PAID" && !x.note?.startsWith("set paid by super admin"));
   const hasUtr = p.payments.some((x) => x.method === "UPI" && x.utr);
+  // The UPI payment whose UTR the super admin can correct (DB picks the newest waiting/paid one too).
+  const upi = [...p.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).find((x) => x.method === "UPI" && x.utr && (x.status === "CREATED" || x.status === "PAID"));
   const back = <button type="button" className={t.ghost} onClick={() => onClose(changed)}>← Back to {backLabel}</button>;
 
   const edit = () =>
     setForm({
       name: u.name, phone: u.phone ?? "",
       ...(feeSwitch && { feePaid: s!.feePaidAt ? "yes" : "no" }),
+      ...(canEdit && upi && { utr: upi.utr! }),
       ...(s && { schoolName: s.schoolName, grade: String(s.grade), section: s.section ?? "", referralCode: s.referralCode ?? "", guardianEmail: s.guardianEmail ?? "", guardianPhone: s.guardianPhone ?? "" }),
     });
   const set = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -246,9 +249,10 @@ export function Profile({ id, canEdit, backLabel, onClose }: { id: string; canEd
                       <option value="no">Not paid</option>
                     </SelectField>
                   )}
+                  {upi && <Field name="utr" label={`UTR (${upi.status === "PAID" ? "paid" : "waiting"} UPI payment)`} inputMode="numeric" value={form.utr ?? ""} onChange={set} error={errors.utr} />}
                   {feeSwitch && !s.feePaidAt && form.feePaid === "yes" && (
                     <>
-                      <Field name="feeUtr" label={hasUtr ? "UTR (optional, replaces the one they sent)" : "UTR (optional, 12 digits)"} inputMode="numeric" value={form.feeUtr ?? ""} onChange={set} error={errors.feeUtr} />
+                      {!upi && <Field name="feeUtr" label="UTR (optional, 12 digits)" inputMode="numeric" value={form.feeUtr ?? ""} onChange={set} error={errors.feeUtr} />}
                       <Field name="feeRemark" label="Payment remark (optional)" maxLength={200} value={form.feeRemark ?? ""} onChange={set} error={errors.feeRemark} />
                     </>
                   )}
