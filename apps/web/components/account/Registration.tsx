@@ -8,7 +8,9 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RegisterRequest } from "@avantra/shared";
 import { accountsOpen, api, ApiError, REF_KEY, studentSignupOpen, type Role } from "@/lib/api";
-import { AccountShell, Field, FooterLink, FormError, OpensSoon, styles } from "./Account";
+import { AccountShell, Field, FooterLink, FormError, OpensSoon, recallCodeStep, rememberCodeStep, styles } from "./Account";
+
+const PENDING_KEY = "avantra-signup-code";
 
 const PASSWORD_RULES: [string, (p: string) => boolean][] = [
   ["At least 8 characters", (p) => p.length >= 8],
@@ -31,6 +33,12 @@ export function Registration({ role }: { role: Extract<Role, "STUDENT"> }) {
     try {
       if (ref) localStorage.setItem(REF_KEY, ref);
     } catch {}
+    const pending = recallCodeStep(PENDING_KEY);
+    if (pending) {
+      setForm((f) => ({ ...f, name: pending.name, email: pending.email, terms: true }));
+      setNotice(`We sent a 6-digit code to ${pending.email}.`);
+      setStep("code");
+    }
   }, []);
 
   const set = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -52,11 +60,14 @@ export function Registration({ role }: { role: Extract<Role, "STUDENT"> }) {
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
+    // After a reload the password is gone (never stored): ask for it again on the details step.
+    if (step === "code" && !form.password) return setStep("details");
     const body = check();
     if (!body) return;
     setBusy(true);
     try {
       await api("/auth/register", body);
+      rememberCodeStep(PENDING_KEY, { name: body.name, email: body.email });
       setStep("code");
       setNotice(`We sent a 6-digit code to ${body.email}.`);
     } catch (err) {
@@ -69,11 +80,11 @@ export function Registration({ role }: { role: Extract<Role, "STUDENT"> }) {
 
   async function verify(e: React.FormEvent) {
     e.preventDefault();
-    const body = RegisterRequest.parse({ role, name: form.name, email: form.email, password: form.password });
     if (!/^\d{6}$/.test(code)) return setErrors({ code: "Enter the 6-digit code from the email." });
     setBusy(true);
     try {
-      await api("/auth/register/verify", { ...body, code });
+      await api("/auth/register/verify", { email: form.email, code }); // only email + code are needed
+      rememberCodeStep(PENDING_KEY, null);
       router.push("/profile");
     } catch (err) {
       const ae = err as ApiError;
@@ -117,7 +128,7 @@ export function Registration({ role }: { role: Extract<Role, "STUDENT"> }) {
               send a new code
             </button>{" "}
             ·{" "}
-            <button type="button" className={styles.link} onClick={() => setStep("details")}>
+            <button type="button" className={styles.link} onClick={() => (rememberCodeStep(PENDING_KEY, null), setStep("details"))}>
               change email
             </button>
           </div>

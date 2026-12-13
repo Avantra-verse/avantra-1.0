@@ -2,11 +2,13 @@
 
 // Email -> 6-digit code + new password -> back to login. The API answers the same whether or not
 // the email has an account, so this page never reveals who is registered.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ForgotPasswordRequest, ResetPasswordRequest } from "@avantra/shared";
 import { api, ApiError, apiReady } from "@/lib/api";
-import { AccountShell, Field, FooterLink, FormError, OpensSoon, styles } from "@/components/account/Account";
+import { AccountShell, Field, FooterLink, FormError, OpensSoon, recallCodeStep, rememberCodeStep, styles } from "@/components/account/Account";
+
+const PENDING_KEY = "avantra-reset-code";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -14,6 +16,14 @@ export default function ForgotPasswordPage() {
   const [form, setForm] = useState({ email: "", code: "", password: "", confirmPassword: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const pending = recallCodeStep(PENDING_KEY);
+    if (pending) {
+      setForm((f) => ({ ...f, email: pending.email }));
+      setStep("reset");
+    }
+  }, []);
 
   const set = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
@@ -32,6 +42,7 @@ export default function ForgotPasswordPage() {
     try {
       await api("/auth/password/forgot", parsed.data);
       setErrors({});
+      rememberCodeStep(PENDING_KEY, { email: parsed.data.email });
       setStep("reset");
     } catch (err) {
       fail(err);
@@ -51,6 +62,7 @@ export default function ForgotPasswordPage() {
     setBusy(true);
     try {
       await api("/auth/password/reset", parsed.data);
+      rememberCodeStep(PENDING_KEY, null);
       setStep("done");
     } catch (err) {
       fail(err);

@@ -140,3 +140,21 @@ export function FooterLink({ text, href, link }: { text: string; href: string; l
     </div>
   );
 }
+
+// Phones often reload the tab while the student is in Gmail fetching the code, which used to drop them back
+// to the first step. Remember the code step (never the password) for the code's 10 minutes. null forgets it.
+const CODE_TTL = 10 * 60 * 1000;
+export function rememberCodeStep(key: string, data: Record<string, string> | null) {
+  try {
+    if (data) localStorage.setItem(key, JSON.stringify({ ...data, at: Date.now() }));
+    else localStorage.removeItem(key);
+  } catch {}
+}
+export function recallCodeStep(key: string): Record<string, string> | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(key) ?? "null");
+    return d && Date.now() - d.at < CODE_TTL ? d : null;
+  } catch {
+    return null;
+  }
+}
