@@ -568,6 +568,17 @@ export default function EventsPage() {
             </Reveal>
           </div>
 
+          {/* Free Entry Callout Banner */}
+          <Reveal>
+            <div className={styles.freeBanner}>
+              <div className={styles.freeBannerText}>
+                <span className="text-2xl">⭐</span>
+                <span>All tech showcases are FREE to see and visit!</span>
+              </div>
+              <span className={styles.freeBannerBadge}>Zero Fees · Open to All Students &amp; Visitors</span>
+            </div>
+          </Reveal>
+
           <div className={styles.showcaseGrid}>
             {[
               {
@@ -592,21 +603,6 @@ export default function EventsPage() {
               },
               {
                 num: "02",
-                name: "RC Planes",
-                badge: "Aeromodelling",
-                isLive: true,
-                image: "/events/rc plane.jpeg",
-                desc: "Witness the excitement of remote-controlled aircraft! Explore miniature aviation, watch RC planes slice through the air, and discover the science behind flight and aerodynamic lift.",
-                tags: ["Aviation Science", "Aerodynamics", "Flight Controls"],
-                tagHl: "Flight Demo",
-                icon: (
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-                  </svg>
-                ),
-              },
-              {
-                num: "03",
                 name: "Satellite & Rocket Showcase",
                 badge: "Space Tech",
                 isLive: false,
@@ -681,16 +677,6 @@ export default function EventsPage() {
             </Reveal>
           </div>
 
-          {/* 100% Free Entry Callout Banner */}
-          <Reveal>
-            <div className={styles.freeBanner}>
-              <div className={styles.freeBannerText}>
-                <span className="text-2xl">⭐</span>
-                <span>All interactive activities are 100% FREE to participate in!</span>
-              </div>
-              <span className={styles.freeBannerBadge}>Zero Fees · Open to All Students &amp; Visitors</span>
-            </div>
-          </Reveal>
 
           <div className={styles.interactiveStack}>
             {/* ACTIVITY 01: MULTIVERSE CONTAINMENT PROTOCOL */}
@@ -976,21 +962,79 @@ export default function EventsPage() {
               </div>
             </Reveal>}
 
-            {!SHOW_UNFINISHED_FUN && (
-              <Reveal>
-                <div className={`${styles.cardBase} ${styles.interactiveCard}`}>
+          </div>
+
+          <div className={styles.showcaseGrid}>
+            {[
+              {
+                num: "01",
+                name: "Free Fire",
+                fee: "₹20 / player · ₹80 / squad of 4",
+                badge: "E-Sports",
+                image: "/events/freefire.jpg",
+                desc: "Drop in with your squad and fight to be the last team standing in this fast-paced battle royale tournament.",
+                tags: ["Squad Battle", "Strategy", "Teamwork"],
+              },
+              {
+                num: "02",
+                name: "BGMI",
+                fee: "₹20 / player · ₹80 / squad of 4",
+                badge: "E-Sports",
+                image: "/events/bgmi.jpg",
+                desc: "Plan your drop, gear up and outlast every squad on the map in a high-stakes BGMI showdown.",
+                tags: ["Battle Royale", "Tactics", "Teamwork"],
+              },
+              {
+                num: "03",
+                name: "IPL Auction",
+                fee: "₹200 / team of 3–5",
+                badge: "Strategy",
+                image: "/events/ipl-auction.jpg",
+                desc: "Run your own franchise! Bid for players with a fixed purse and build the strongest squad before the hammer falls.",
+                tags: ["Bidding", "Budgeting", "Team Building"],
+              },
+              {
+                num: "04",
+                name: "Escape Room",
+                badge: "Puzzle",
+                image: "/events/chronoquest.jpeg",
+                desc: "Locked in with the clock ticking. Crack codes, find clues and solve puzzles with your team to break out in time.",
+                tags: ["Clues", "Codes", "Logic"],
+              },
+              {
+                num: "05",
+                name: "Missing CEO",
+                badge: "Mystery",
+                image: "/events/mcp.jpeg",
+                desc: "The CEO has vanished. Follow the evidence, question the suspects and piece together what happened before the trail goes cold.",
+                tags: ["Investigation", "Deduction", "Clues"],
+              },
+            ].map((ev, i) => (
+              <Reveal key={ev.num} delay={i * 0.08}>
+                <div className={`${styles.cardBase} ${styles.showcaseCard}`}>
                   <CircuitCorner position="topLeft" />
-                  <CircuitCorner position="bottomRight" />
-                  <div className={styles.eventCardMeta}>
-                    <span className="text-[#9fd4ff]">Coming Soon</span>
+                  <EventImageFrame src={ev.image} alt={ev.name} label={ev.name} categoryBadge={ev.badge} isLive />
+                  <div className={styles.showcaseCardBody}>
+                    <div className={styles.eventCardMeta}>
+                      <span>Activity // {ev.num}</span>
+                      <span>•</span>
+                      <span className="text-[#9fd4ff]">{ev.badge}</span>
+                    </div>
+                    <h3 className={styles.eventCardTitle}>{ev.name}</h3>
+                    <p className={styles.eventCardDesc}>{ev.desc}</p>
+                    <div className={styles.tagsRow}>
+                      {ev.tags.map((t) => (
+                        <span key={t} className={styles.tag}>{t}</span>
+                      ))}
+                      {ev.fee && <span className={`${styles.tag} ${styles.tagHot}`}>{ev.fee}</span>}
+                    </div>
+                    <Link href={REGISTER_HREF} className={styles.primaryBtn} style={{ marginTop: "auto" }}>
+                      Register for Fest
+                    </Link>
                   </div>
-                  <h3 className={styles.eventCardTitle}>More Activities Loading…</h3>
-                  <p className={styles.eventCardDesc}>
-                    New puzzles and mystery quests are being prepared. Check back soon for the full line-up.
-                  </p>
                 </div>
               </Reveal>
-            )}
+            ))}
           </div>
         </section>
 

@@ -79,7 +79,7 @@ export default function NoticePopup() {
               <motion.div
                 animate={{ y: [0, -6, 0] }}
                 transition={{ delay: 1.2, duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="overflow-hidden rounded-sm border-2 border-starlight/80 bg-panel text-starlight shadow-[8px_8px_0_#b3121e]"
+                className="max-h-[85dvh] overflow-y-auto rounded-sm border-2 border-starlight/80 bg-panel text-starlight shadow-[8px_8px_0_#b3121e]"
               >
                 <div className="relative h-36 overflow-hidden">
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#b3121e_0%,transparent_60%),radial-gradient(circle_at_80%_80%,#9fd4ff55_0%,transparent_55%)]" />
@@ -96,12 +96,25 @@ export default function NoticePopup() {
                   <h2 id="notice-title" className="font-display text-2xl leading-tight">
                     Registering offline?
                   </h2>
-                  <p className="text-secondary">
-                    Submit your filled registration form at the{" "}
-                    <strong className="text-starlight">SSRVM IEMS school office</strong> (Sector 20, Rourkela) by{" "}
-                    <strong className="text-ember-hot">15 December 2026</strong>.
-                  </p>
+                  <ol className="list-decimal space-y-1.5 pl-5 text-sm text-secondary marker:font-bold marker:text-sky">
+                    <li>Download the form below and <strong className="text-starlight">print it</strong>.</li>
+                    <li>Fill it in. <strong className="text-starlight">One form works for one student or a whole team.</strong></li>
+                    <li>
+                      Pay the fee by <strong className="text-starlight">UPI</strong> (QR code on the form) or in{" "}
+                      <strong className="text-starlight">cash</strong> at the school office.
+                    </li>
+                    <li>
+                      Submit the form at the <strong className="text-starlight">SSRVM IEMS school office</strong>{" "}
+                      (Sector 20, Rourkela) by <strong className="text-ember-hot">15 December 2026</strong>.
+                    </li>
+                  </ol>
                   <p className="text-sm text-muted">Forms received after this date may not be accepted.</p>
+                  <a
+                    href="https://drive.google.com/uc?export=download&id=151BIlg7F74jhZO-iWsQh61kOFYevzGG8"
+                    className="flex w-full items-center justify-between rounded-sm border-2 border-starlight/80 px-3 py-2 text-sm font-bold text-starlight hover:bg-starlight hover:text-void"
+                  >
+                    Download the form (PDF) <span aria-hidden>↓</span>
+                  </a>
                   <button
                     type="button"
                     onClick={close}
