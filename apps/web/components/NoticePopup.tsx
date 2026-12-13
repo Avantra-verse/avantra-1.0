@@ -17,8 +17,15 @@ export default function NoticePopup() {
     try {
       closed = sessionStorage.getItem(SEEN_KEY) === "1";
     } catch {}
-    const t = setTimeout(() => (closed ? setDocked(true) : setOpen(true)), 900);
-    return () => clearTimeout(t);
+    // Show only once the home loader reaches 100% (scene.js fires avantra:loaded), then a short beat.
+    let t: ReturnType<typeof setTimeout>;
+    const show = () => (t = setTimeout(() => (closed ? setDocked(true) : setOpen(true)), 900));
+    if ((window as { __avantraLoaded?: boolean }).__avantraLoaded) show();
+    else window.addEventListener("avantra:loaded", show, { once: true });
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("avantra:loaded", show);
+    };
   }, []);
 
   useEffect(() => {
@@ -81,17 +88,17 @@ export default function NoticePopup() {
                 transition={{ delay: 1.2, duration: 4, repeat: Infinity, ease: "easeInOut" }}
                 className="max-h-[85dvh] overflow-y-auto rounded-sm border-2 border-starlight/80 bg-panel text-starlight shadow-[8px_8px_0_#b3121e]"
               >
-                <div className="relative h-36 overflow-hidden">
+                <div className="relative h-20 overflow-hidden sm:h-36">
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#b3121e_0%,transparent_60%),radial-gradient(circle_at_80%_80%,#9fd4ff55_0%,transparent_55%)]" />
                   <div className="absolute inset-0 bg-gradient-to-t from-panel to-transparent" />
-                  <p className="absolute bottom-3 left-5 font-display text-4xl leading-none">
+                  <p className="absolute bottom-3 left-5 font-display text-3xl leading-none sm:text-4xl">
                     15 <span className="text-ember-hot">Dec</span>
                   </p>
                   <span className="absolute top-3 left-5 rounded-sm bg-starlight px-2 py-1 text-[10px] font-extrabold tracking-wider text-void uppercase">
                     Last date
                   </span>
                 </div>
-                <div className="space-y-3 px-5 pb-5">
+                <div className="space-y-3 px-5">
                   <p className="text-[11px] font-semibold tracking-[0.14em] text-sky uppercase">Important for students</p>
                   <h2 id="notice-title" className="font-display text-2xl leading-tight">
                     Registering offline?
@@ -109,6 +116,8 @@ export default function NoticePopup() {
                     </li>
                   </ol>
                   <p className="text-sm text-muted">Forms received after this date may not be accepted.</p>
+                  {/* pinned to the bottom so Close stays visible while a phone scrolls the text */}
+                  <div className="sticky bottom-0 -mx-5 space-y-2 border-t border-starlight/20 bg-panel px-5 pt-3 pb-5">
                   <a
                     href="https://drive.google.com/uc?export=download&id=151BIlg7F74jhZO-iWsQh61kOFYevzGG8"
                     className="flex w-full items-center justify-between rounded-sm border-2 border-starlight/80 px-3 py-2 text-sm font-bold text-starlight hover:bg-starlight hover:text-void"
@@ -120,8 +129,9 @@ export default function NoticePopup() {
                     onClick={close}
                     className="flex w-full items-center justify-between rounded-sm bg-ember px-3 py-2 text-sm font-bold text-white hover:brightness-110"
                   >
-                    Got it <span aria-hidden>→</span>
+                    Got it, close <span aria-hidden>×</span>
                   </button>
+                  </div>
                 </div>
               </motion.div>
             </motion.div>

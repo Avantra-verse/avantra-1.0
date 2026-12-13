@@ -48,6 +48,7 @@ if(seen){pre.style.transition='none';pre.classList.add('done');}
     timers.push(setTimeout(function(){
       if(!alive)return;
       pre.classList.add('done');
+      window.__avantraLoaded=true;window.dispatchEvent(new Event('avantra:loaded')); // NoticePopup waits for this
       document.documentElement.style.overflow='';
       introStart=performance.now()+(reduce||seen?0:500);
       start();
