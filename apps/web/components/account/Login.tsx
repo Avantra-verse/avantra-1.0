@@ -7,11 +7,13 @@ import { LoginRequest } from "@avantra/shared";
 import { accountsOpen, api, ApiError, getMe, studentSignupOpen, type Me, type Role } from "@/lib/api";
 import { AccountShell, Field, FooterLink, FormError, OpensSoon, styles } from "./Account";
 import { getInitials } from "@/components/Nav";
+import { flag, useSiteSettings } from "@/lib/site";
 
 // Student log in (/login). Ambassador sign-up is Google Forms at /ambassador.
 export function Login({ role }: { role: Extract<Role, "STUDENT"> }) {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "" });
+  const site = useSiteSettings();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loggedInMe, setLoggedInMe] = useState<Me | null>(null);
@@ -110,7 +112,7 @@ export function Login({ role }: { role: Extract<Role, "STUDENT"> }) {
         </div>
       ) : !accountsOpen ? (
         <OpensSoon what="Log in" />
-      ) : !studentSignupOpen ? (
+      ) : !flag(site, "login.open", studentSignupOpen) ? (
         <>
           <OpensSoon what="Student log in" />
           <FooterLink text="Want to be an ambassador?" href="/ambassador" link="Apply here" />

@@ -239,3 +239,88 @@
     transform: none;
   }
 }
+
+/* Stats tab column chart: two bars per day/hour, red = signed up, sky = paid. */
+.cols {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 160px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(244, 234, 217, 0.2);
+  overflow-x: auto;
+}
+
+.col {
+  flex: 1 0 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 100%;
+}
+
+.colA,
+.colB {
+  flex: 1;
+  min-height: 1px;
+  border-radius: 3px 3px 0 0;
+}
+
+.colA,
+.keyA {
+  background: #ff5560;
+}
+
+.colB,
+.keyB {
+  background: var(--sky);
+}
+
+.colAxis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 10px;
+  color: var(--mute);
+  font-size: 0.85rem;
+}
+
+.keyA,
+.keyB {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 4px 0 8px;
+  border-radius: 2px;
+}
+
+/* Overview: things waiting on an admin, and shortcuts. */
+.todo {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todo a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 234, 217, 0.16);
+  background: rgba(18, 14, 12, 0.45);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.todo a:hover {
+  border-color: var(--sky);
+}
+
+.todo strong {
+  color: #ffd166;
+  font-variant-numeric: tabular-nums;
+}

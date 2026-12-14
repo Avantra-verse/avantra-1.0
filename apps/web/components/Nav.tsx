@@ -132,6 +132,7 @@ export const APP_PAGES = ["/admin", "/staff"];
 // Grouped by job: who signed up, what came in, event-day tools, then setup. The phone bar shows the first 4.
 export const ADMIN_LINKS: DashLink[] = [
   { href: "/admin#overview", label: "Overview", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
+  { href: "/admin#stats", label: "Stats", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
   { group: "Participants", href: "/admin#students", label: "Students", icon: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21v-1a8 8 0 0116 0v1" },
   { href: "/admin#teams", label: "Teams", icon: "M7 11a3 3 0 100-6 3 3 0 000 6zM17 11a3 3 0 100-6 3 3 0 000 6zM2 20v-1a5 5 0 0110 0v1M12 20v-1a5 5 0 0110 0v1" },
   { href: "/admin#payments", label: "UPI payments", icon: "M3 6h18v12H3zM3 10h18M7 15h4" },
@@ -143,6 +144,7 @@ export const ADMIN_LINKS: DashLink[] = [
   { href: "/admin#wall", label: "Wall", icon: "M3 5h18v14H3zM3 12h18M9 5v7M15 12v7" },
   { group: "Setup", href: "/admin#staff", label: "Staff", icon: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0112 0v1M16 3.1a4 4 0 010 7.8M22 21v-1a6 6 0 00-4-5.7" },
   { href: "/admin#admins", label: "Admins", icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" }, // super admin only
+  { href: "/admin#ops", label: "Ops", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" }, // super admin only
 ];
 
 // Current #hash, kept in step with tab clicks and back/forward.

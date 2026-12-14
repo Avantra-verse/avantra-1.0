@@ -2,15 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { flag, POPUP_PDF, POPUP_UNTIL, useSiteSettings } from "@/lib/site";
 
 const spring = { type: "spring", stiffness: 160, damping: 14 } as const;
 const SEEN_KEY = "avantra-notice-closed";
 
 // Home page notice, once per visit (tab session); a small bubble reopens it.
-// shortcut: remove after 15 Dec 2026, when offline forms close.
+// On/off, last date and form link come from the Ops page; it hides itself after the last date.
 export default function NoticePopup() {
   const [open, setOpen] = useState(false);
   const [docked, setDocked] = useState(false);
+  const site = useSiteSettings();
 
   useEffect(() => {
     let closed = false;
@@ -35,6 +37,14 @@ export default function NoticePopup() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  const until = site?.["popup.until"] ?? POPUP_UNTIL;
+  const pdf = site?.["popup.pdf"] ?? POPUP_PDF;
+  const last = new Date(`${until}T00:00:00`);
+  const day = last.getDate();
+  const month = last.toLocaleString("en-IN", { month: "short" });
+  const longDate = last.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  const show = site !== null && flag(site, "popup.on", true) && new Date().toLocaleDateString("en-CA") <= until;
+
   function close() {
     setOpen(false);
     setDocked(true);
@@ -43,6 +53,7 @@ export default function NoticePopup() {
     } catch {}
   }
 
+  if (!show) return null;
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence>
@@ -92,7 +103,7 @@ export default function NoticePopup() {
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#b3121e_0%,transparent_60%),radial-gradient(circle_at_80%_80%,#9fd4ff55_0%,transparent_55%)]" />
                   <div className="absolute inset-0 bg-gradient-to-t from-panel to-transparent" />
                   <p className="absolute bottom-3 left-5 font-display text-3xl leading-none sm:text-4xl">
-                    15 <span className="text-ember-hot">Dec</span>
+                    {day} <span className="text-ember-hot">{month}</span>
                   </p>
                   <span className="absolute top-3 left-5 rounded-sm bg-starlight px-2 py-1 text-[10px] font-extrabold tracking-wider text-void uppercase">
                     Last date
@@ -112,14 +123,14 @@ export default function NoticePopup() {
                     </li>
                     <li>
                       Submit the form at the <strong className="text-starlight">SSRVM IEMS school office</strong>{" "}
-                      (Sector 20, Rourkela) by <strong className="text-ember-hot">15 December 2026</strong>.
+                      (Sector 20, Rourkela) by <strong className="text-ember-hot">{longDate}</strong>.
                     </li>
                   </ol>
                   <p className="text-sm text-muted">Forms received after this date may not be accepted.</p>
                   {/* pinned to the bottom so Close stays visible while a phone scrolls the text */}
                   <div className="sticky bottom-0 -mx-5 space-y-2 border-t border-starlight/20 bg-panel px-5 pt-3 pb-5">
                   <a
-                    href="https://drive.google.com/uc?export=download&id=151BIlg7F74jhZO-iWsQh61kOFYevzGG8"
+                    href={pdf}
                     className="flex w-full items-center justify-between rounded-sm border-2 border-starlight/80 px-3 py-2 text-sm font-bold text-starlight hover:bg-starlight hover:text-void"
                   >
                     Download the form (PDF) <span aria-hidden>↓</span>
@@ -158,7 +169,7 @@ export default function NoticePopup() {
             <span className="block px-2 pt-2 pb-2">
               <span className="block text-[10px] font-semibold text-sky uppercase">Offline forms</span>
               <span className="block font-display text-xl leading-tight">
-                15 <span className="text-ember-hot">Dec</span>
+                {day} <span className="text-ember-hot">{month}</span>
               </span>
               <span className="block text-[10px] text-muted">Tap for details</span>
             </span>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Gaegu, Instrument_Serif, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { SITE_URL } from "@/content/site";
+import SiteBanner from "@/components/SiteBanner";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import PageTransition from "@/components/PageTransition";
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Starfield />
         <Nav />
         <main id="main" className="pt-16">
+          <SiteBanner />
           <PageTransition>{children}</PageTransition>
         </main>
         <Footer />

@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { RegisterRequest } from "@avantra/shared";
 import { accountsOpen, api, ApiError, REF_KEY, studentSignupOpen, type Role } from "@/lib/api";
 import { AccountShell, Field, FooterLink, FormError, OpensSoon, recallCodeStep, rememberCodeStep, styles } from "./Account";
+import { flag, useSiteSettings } from "@/lib/site";
 
 const PENDING_KEY = "avantra-signup-code";
 
@@ -27,6 +28,7 @@ export function Registration({ role }: { role: Extract<Role, "STUDENT"> }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const site = useSiteSettings();
 
   useEffect(() => {
     const ref = new URLSearchParams(window.location.search).get("ref");
@@ -139,7 +141,7 @@ export function Registration({ role }: { role: Extract<Role, "STUDENT"> }) {
             <Link href="/forgot-password" className={styles.link}>reset your password</Link>.
           </div>
         </>
-      ) : !studentSignupOpen ? (
+      ) : !flag(site, "signup.open", studentSignupOpen) ? (
         <>
           <OpensSoon what="Student registration" />
           <FooterLink text="Want to bring your friends?" href="/ambassador" link="Become an ambassador" />

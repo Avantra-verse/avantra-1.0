@@ -21,13 +21,16 @@ import { Exhibition } from "./exhibition";
 import { MerchAdmin } from "./merch";
 import { Avatar, Profile, Students, toneOf } from "./people";
 import px from "./people.module.css";
+import { StatsTab, type FullStats } from "./stats";
+import { Ops } from "./ops";
 
-const TABS = { overview: "Overview", students: "Students", teams: "Teams", payments: "UPI payments", merch: "Merch", messages: "Messages", referrals: "Referral codes", exhibition: "Exhibition results", desk: "Desk", wall: "Wall", staff: "Staff", admins: "Admins" } as const;
+const TABS = { overview: "Overview", stats: "Stats", students: "Students", teams: "Teams", payments: "UPI payments", merch: "Merch", messages: "Messages", referrals: "Referral codes", exhibition: "Exhibition results", desk: "Desk", wall: "Wall", staff: "Staff", admins: "Admins", ops: "Ops" } as const;
 type Tab = keyof typeof TABS;
 
 // One line under each tab's title.
 const INTRO: Record<Tab, string> = {
-  overview: "Sign-ups, fees and the gate at a glance, plus the CSV downloads.",
+  overview: "Today at a glance, what is waiting on someone, and the CSV downloads.",
+  stats: "Every number: sign-ups by day and hour, money, classes, schools, the exhibition, merch and event day.",
   students: "Find any student and see everything about them. Only the super admin can fix details, change the fee or delete.",
   teams: "Every team in every event, with each member's class, school and fee.",
   referrals: "How many students each ambassador code brought in.",
@@ -39,6 +42,7 @@ const INTRO: Record<Tab, string> = {
   staff: "Volunteer and judge accounts, and which event each judge scores. Open one to see their whole account.",
   wall: "The Engagement Wall: switch it on for event day, add and print challenges.",
   admins: "Add admins, switch them off or remove them. Only the super admin sees this.",
+  ops: "Site switches, event settings, helping a student, bulk email, the email queue and clean-up. Every change is logged.",
 };
 
 export default function AdminPage() {
@@ -56,7 +60,7 @@ export default function AdminPage() {
 
   return (
     <>
-      <AppNav links={me?.superAdmin ? ADMIN_LINKS : ADMIN_LINKS.filter((l) => l.href !== "/admin#admins")} badge={me?.superAdmin ? "SUPER ADMIN" : "ADMIN"} loginHref="/admin/login" portal />
+      <AppNav links={me?.superAdmin ? ADMIN_LINKS : ADMIN_LINKS.filter((l) => l.href !== "/admin#admins" && l.href !== "/admin#ops")} badge={me?.superAdmin ? "SUPER ADMIN" : "ADMIN"} loginHref="/admin/login" portal />
       {/* md+: no top bar (the sidebar replaces it), so take back <main>'s top padding and clear the sidebar. */}
       <div className={`${account.registrationPage} md:-mt-16 md:pl-60`}>
         <div className={account.starfieldLayer} aria-hidden="true" />
@@ -73,7 +77,8 @@ export default function AdminPage() {
                 <h1>{TABS[tab]}</h1>
                 <p>{INTRO[tab]}</p>
               </header>
-              {tab === "overview" && <Overview name={me.name} />}
+              {tab === "overview" && <Overview name={me.name} superAdmin={!!me.superAdmin} />}
+              {tab === "stats" && <StatsTab />}
               {tab === "students" && <Students canEdit={!!me.superAdmin} />}
               {tab === "teams" && <Teams />}
               {tab === "referrals" && <Referrals />}
@@ -84,6 +89,7 @@ export default function AdminPage() {
               {tab === "desk" && <Desk />}
               {tab === "staff" && <Staff canEdit={!!me.superAdmin} />}
               {tab === "wall" && <Wall />}
+              {tab === "ops" && (me.superAdmin ? <Ops /> : <FormError message="Only the super admin can use Ops." />)}
               {tab === "admins" && (me.superAdmin ? <Admins meId={me.id} /> : <FormError message="Only the super admin can manage admins." />)}
             </>
           )}
@@ -95,20 +101,6 @@ export default function AdminPage() {
 
 // ---- overview ----
 
-type Stats = {
-  students: { total: number; paid: number; unpaid: number; juniors: number; seniors: number; below6: number };
-  signups: { today: number; week: number; profileUnfinished: number };
-  upiWaiting: number;
-  exhibition: { registered: number; paidNoTeam: number; teamSizes: Record<"1" | "2" | "3", number>; themes: { topic: string; students: number }[] };
-  topSchools: { school: string; students: number; paid: number }[];
-  staff: { volunteers: number; judges: number; admins: number };
-  referralCodes: number;
-  fees: { onlinePaise: number; onlineCount: number; cashPaise: number; cashCount: number };
-  gate: { checkedInToday: number };
-  events: { id: string; name: string; capacity: number | null; registrations: number; teams: number; deskScans: number }[];
-};
-
-// Coloured tile for the overview.
 // Emails every paid exhibition student who is in no team yet (offline-form students have no email and always have a team).
 function RemindNoTeam({ count }: { count: number }) {
   const act = useAction();
@@ -127,21 +119,22 @@ function RemindNoTeam({ count }: { count: number }) {
   );
 }
 
-function Overview({ name }: { name: string }) {
-  const { data: s, error, reload } = useLoad<Stats>("/admin/stats");
-  if (!s) return error ? <FormError message={error} /> : <p className={t.mute}>Loading…</p>;
+// Landing page: the money, four numbers for today and what is waiting on someone. Every other number is on Stats.
+function Overview({ name, superAdmin }: { name: string; superAdmin: boolean }) {
+  const { data: f, error, reload } = useLoad<FullStats>("/admin/stats/full");
+  if (!f) return error ? <FormError message={error} /> : <p className={t.mute}>Loading…</p>;
+  const s = f.base;
   const collected = s.fees.onlinePaise + s.fees.cashPaise;
   const paidPct = s.students.total ? Math.round((s.students.paid / s.students.total) * 100) : 0;
   const days = Math.max(0, Math.ceil((new Date(siteConfig.eventDateISO).getTime() - Date.now()) / 86_400_000));
-  const sizes = s.exhibition.teamSizes;
-  const teams = sizes["1"] + sizes["2"] + sizes["3"];
-  const topicCounts = new Map(s.exhibition.themes.map((x) => [x.topic, x.students]));
-  const allThemes = EXHIBITION_TOPICS.map((topic) => ({
-    topic,
-    students: topicCounts.get(topic) ?? 0,
-  }));
-  const topTheme = Math.max(1, ...allThemes.map((x) => x.students));
-  const topSchool = Math.max(1, ...s.topSchools.map((x) => x.students));
+  const today = f.daily.at(-1);
+  const todo = [
+    { n: s.upiWaiting, text: "UPI payments waiting for the school", href: "#payments" },
+    { n: f.merch.pendingOrders, text: "merch orders to check", href: "#merch" },
+    { n: f.exhibition.waiting, text: "exhibition teams waiting on a member's fee", href: "#teams" },
+    { n: f.exhibition.noTeam, text: "exhibition students with no team", href: "#teams" },
+    ...(superAdmin ? [{ n: f.mail.failed, text: "emails failing to send", href: "#ops" }] : []),
+  ].filter((x) => x.n > 0);
   return (
     <>
       <section className={o.hero} aria-labelledby="collected">
@@ -151,7 +144,6 @@ function Overview({ name }: { name: string }) {
           <h2 id="collected" className={o.money}>{rupees(collected)}</h2>
           <p className={o.heroSub}>
             collected · {s.students.paid} of {s.students.total} students paid
-            {s.upiWaiting > 0 && ` · ${s.upiWaiting} UPI waiting for the school`}
           </p>
           <Bar value={s.students.paid} max={s.students.total} />
           <div className={o.barLabel}>
@@ -165,113 +157,37 @@ function Overview({ name }: { name: string }) {
         </div>
       </section>
 
-      <h3 className={o.groupTitle}>Sign-ups</h3>
       <div className={o.tiles}>
-        <Stat value={s.students.total} label="students with a profile" />
         <Stat value={s.signups.today} label="signed up today" tone="green" />
-        <Stat value={s.signups.week} label="signed up in the last 7 days" tone="green" />
-        <Stat value={s.signups.profileUnfinished} label="signed up, profile not finished" tone="gold" />
+        <Stat value={today?.[2] ?? 0} label="paid today" tone="green" />
+        <Stat value={f.exhibition.final} label="final exhibition teams" tone="pink" />
+        <Stat value={s.gate.checkedInToday} label="through the gate today" />
       </div>
 
-      <h3 className={o.groupTitle}>Money</h3>
-      <div className={o.tiles}>
-        <Stat value={rupees(s.fees.onlinePaise)} label={`online · ${s.fees.onlineCount} payments`} tone="red" />
-        <Stat value={rupees(s.fees.cashPaise)} label={`cash at desk · ${s.fees.cashCount} payments`} tone="red" />
-        <Stat value={s.upiWaiting} label="UPI payments waiting for the school" tone="gold" />
-        <Stat value={s.referralCodes} label="ambassador codes used" tone="pink" />
-      </div>
-
-      <h3 className={o.groupTitle}>People</h3>
-      <div className={o.tiles}>
-        <Stat value={s.students.juniors} label="juniors (classes 6–8)" />
-        <Stat value={s.students.seniors} label="seniors (classes 9–12)" />
-        <Stat value={`${s.staff.volunteers} · ${s.staff.judges} · ${s.staff.admins}`} label="volunteers · judges · admins" tone="pink" />
-        <Stat value={s.gate.checkedInToday} label="through the gate today" tone="green" />
-      </div>
-
-      <section className={t.panel} aria-labelledby="exhibition-stats">
-        <h2 id="exhibition-stats">Science Exhibition</h2>
-        <div className={o.tiles}>
-          <Stat value={s.exhibition.registered} label="registered" />
-          <Stat value={s.exhibition.paidNoTeam} label="paid, no team yet" tone="gold" />
-          <Stat value={teams} label="teams formed" tone="green" />
-          <Stat value={`${sizes["1"]} · ${sizes["2"]} · ${sizes["3"]}`} label="teams of 1 · 2 · 3" tone="pink" />
-        </div>
-        {s.exhibition.paidNoTeam > 0 && <RemindNoTeam count={s.exhibition.paidNoTeam} />}
-        <div className={o.split}>
-          <div>
-            <h3 className={o.groupTitle}>Team sizes</h3>
-            <ul className={o.rows}>
-              {(["1", "2", "3"] as const).map((k) => (
-                <li key={k} className={o.row}>
-                  <span className={o.rowName}>{k === "1" ? "Solo" : `Team of ${k}`}</span>
-                  <span className={o.rowNum}>{sizes[k]}</span>
-                  <Bar value={sizes[k]} max={Math.max(1, teams)} />
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h3 className={o.groupTitle}>Themes</h3>
-            <ul className={o.rows}>
-              {allThemes.map((x) => (
-                <li key={x.topic} className={o.row}>
-                  <span className={o.rowName} title={x.topic}>{x.topic}</span>
-                  <span className={o.rowNum}>{x.students}</span>
-                  <Bar value={x.students} max={topTheme} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {s.topSchools.length > 0 && (
-        <section className={t.panel} aria-labelledby="top-schools">
-          <h2 id="top-schools">Top schools</h2>
-          <p className={t.mute} style={{ marginTop: 0 }}>Typed by students, so one school spelled two ways shows twice.</p>
-          <ul className={o.rows}>
-            {s.topSchools.map((x) => (
-              <li key={x.school} className={o.row}>
-                <span className={o.rowName} title={x.school}>{x.school}</span>
-                <span className={o.rowNum}>
-                  {x.students} <span className={t.mute}>· {x.paid} paid</span>
-                </span>
-                <Bar value={x.students} max={topSchool} />
+      <section className={t.panel} aria-labelledby="needs-you">
+        <h2 id="needs-you">Needs someone</h2>
+        {todo.length ? (
+          <ul className={o.todo}>
+            {todo.map((x) => (
+              <li key={x.text}>
+                <a href={x.href}>
+                  <span>{x.text}</span> <strong>{x.n}</strong>
+                </a>
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      <section className={t.panel} aria-labelledby="by-event">
-        <h2 id="by-event">Events</h2>
-        <div className={t.scroll}>
-          <table className={`${t.table} ${t.stack}`}>
-            <thead>
-              <tr>
-                <th>Event</th>
-                <th className={t.num}>Registered</th>
-                <th className={t.num}>Teams</th>
-                <th className={t.num}>Desk scans</th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.events.map((e) => (
-                <tr key={e.id}>
-                  <td>{e.name}</td>
-                  <td className={t.num} data-label="Registered">
-                    {e.registrations}
-                    {e.capacity !== null && <span className={t.mute}> / {e.capacity}</span>}
-                  </td>
-                  <td className={t.num} data-label="Teams">{e.teams}</td>
-                  <td className={t.num} data-label="Desk scans">{e.deskScans}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        ) : (
+          <p className={t.mute}>Nothing waiting. Every number is on Stats.</p>
+        )}
+        {s.exhibition.paidNoTeam > 0 && <RemindNoTeam count={s.exhibition.paidNoTeam} />}
+        <div className={t.inline} style={{ marginTop: 14 }}>
+          <a className={t.ghost} href="#stats">All stats</a>
+          {superAdmin && <a className={t.ghost} href="#ops">Ops</a>}
+          <a className={t.ghost} href="#students">Find a student</a>
+          <a className={t.ghost} href="#desk">Desk</a>
         </div>
       </section>
+
       <section className={t.panel} aria-labelledby="exports">
         <h2 id="exports">Downloads</h2>
         <p className={t.mute}>CSV files open in Excel. They hold students&apos; personal data: keep them off shared drives.</p>

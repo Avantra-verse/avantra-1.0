@@ -9,12 +9,14 @@ import { siteConfig } from "@/content/site";
 import { api, ApiError, type LastPayment } from "@/lib/api";
 import t from "@/app/staff/tools.module.css";
 import { Field } from "./Account";
+import { flag, useSiteSettings } from "@/lib/site";
 
 const { upi } = siteConfig;
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 const STEPS = ["Pay", "UTR", "Status"];
 
 export function UpiFee({ paid, last, amount, onSent }: { paid: boolean; last?: LastPayment; amount: number; onSent: () => Promise<void> }) {
+  const upiOn = flag(useSiteSettings(), "upi.on", true);
   const reviewing = last?.method === "UPI" && last.status === "CREATED";
   const failed = last?.method === "UPI" && last.status === "FAILED";
   const [step, setStep] = useState(paid || reviewing ? 2 : 0);
@@ -59,6 +61,8 @@ export function UpiFee({ paid, last, amount, onSent }: { paid: boolean; last?: L
       {step === 0 &&
         (!upi.id ? (
           <p className={t.mute}>Paying by UPI opens soon.</p>
+        ) : !upiOn ? (
+          <p className={t.mute}>UPI payments are paused right now. Pay the fee in cash at the SSRVM IEMS school office, or check back later.</p>
         ) : (
           <>
             {failed && (
