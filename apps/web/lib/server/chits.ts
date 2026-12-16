@@ -124,7 +124,7 @@ function wrapAll(paragraphs: string[], font: PDFFont, size: number, width: numbe
 
 // Characters the font can't draw (emoji, rare scripts) become "?" instead of empty boxes.
 const charsets = new WeakMap<PDFFont, Set<number>>();
-function printable(font: PDFFont, s: string): string {
+export function printable(font: PDFFont, s: string): string {
   const has = charsets.get(font) ?? new Set(font.getCharacterSet());
   charsets.set(font, has);
   return [...s].map((ch) => (has.has(ch.codePointAt(0)!) ? ch : '?')).join('');

@@ -7,7 +7,7 @@ import t from "../staff/tools.module.css";
 import x from "./people.module.css";
 import s from "./teams.module.css";
 import { joined, when } from "./people";
-import { useLoad } from "./ui";
+import { fileUrl, useLoad } from "./ui";
 
 type Member = { name: string; avantraId: string; grade: number; section: string | null; school: string; isLeader: boolean; paid: boolean };
 type Team = {
@@ -60,7 +60,11 @@ export function Teams() {
     <section className={t.panel} aria-labelledby="teams">
       <div className={t.panelHead}>
         <h2 id="teams">All teams</h2>
-        <button type="button" className={t.ghost} onClick={list.reload}>Refresh</button>
+        <div>
+          <a className={t.ghost} href={fileUrl(`/admin/export/final-teams.pdf${eventId ? `?eventId=${eventId}` : ""}`)}>Final teams PDF</a>{" "}
+          <a className={t.ghost} href={fileUrl(`/admin/export/final-teams.csv${eventId ? `?eventId=${eventId}` : ""}`)}>CSV</a>{" "}
+          <button type="button" className={t.ghost} onClick={list.reload}>Refresh</button>
+        </div>
       </div>
       <Field name="teamSearch" label="Search team, project, member, AVANTRA ID or school" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
       {events.length > 1 && (

@@ -3,7 +3,7 @@ const nextConfig = {
   transpilePackages: ["@avantra/shared"],
   images: { unoptimized: true },
   // The chits PDF reads its fonts from disk (lib/server/chits.ts).
-  outputFileTracingIncludes: { "/admin/wall/chits.pdf": ["./assets/fonts/*.ttf"] },
+  outputFileTracingIncludes: { "/admin/wall/chits.pdf": ["./assets/fonts/*.ttf"], "/admin/export/final-teams.pdf": ["./assets/fonts/*.ttf"] },
   redirects: async () => [
     {
       source: "/venue",
