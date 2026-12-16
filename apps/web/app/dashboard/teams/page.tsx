@@ -352,7 +352,7 @@ function TeamView({ event: e, team, leader, paid, reviewing, busy, run }: { even
               Invite friends
             </h5>
             <p className={styles.meta} style={{ margin: "0 0 10px" }}>
-              Friends who have paid can join with this code, the link or the QR.
+              Friends can join with this code, the link or the QR, before or after paying.
             </p>
             <p style={{ margin: "0 0 12px" }}>
               <span className={styles.code}>{team.inviteCode}</span>
